@@ -13,85 +13,37 @@ import threading
 
 from push_code import push_code_prompts
 
-# Remove save data of selected_items on program start
-with open("selected_devices", "w") as file:
-    file.write(str([]))
-#
-def update_selected_items(checkbox_vars, menu_window):
-    selected_items = [fw for fw, check_status in checkbox_vars.items() if check_status.get()]
-    #print(selected_items)
-    save_checkbox_state(selected_items)
-    menu_window.destroy()
+import tkinter as tk
 
+checked_options = [] # Store selected devices
+
+def is_checkbox_selected(item, var):
+    checked_options.append(item)
     # Update output window with selected netDevices
-    output_selected_items = [netDevice[0] for netDevice in selected_items]
     output_text_4.config(state=tk.NORMAL)  # Enable editing
     output_text_4.delete(1.0, tk.END)
-    output_text_4.insert(tk.END, "Code will push to:\n" + str(output_selected_items))
+    output_text_4.insert(tk.END, "Code will push to:\n" + str(checked_options))
     output_text_4.config(state=tk.DISABLED)  # Disable editing
+    return var.get()
 
-def save_checkbox_state(selected_items):
-    with open("device_list.txt", "w") as file:
-        file.write(str(selected_items))
+def create_category_menu(categories):
+    menu = tk.Menu(root)
 
-def load_checkbox_state():
-    try:
-        with open("device_list.txt", "r") as file:
-            items_str = file.read()
-            selected_items = ast.literal_eval(items_str)
-            return selected_items
-    except FileNotFoundError:
-        return []
+    for category, items in categories.items():
+        submenu = tk.Menu(menu, tearoff=0)
+        menu.add_cascade(label=category, menu=submenu)
 
+        for item in items:
+            var = tk.BooleanVar()
+            submenu.add_checkbutton(label=item, variable=var, command=lambda i=item, v=var: print(f"{i} is selected: {is_checkbox_selected(i, v)}"))
 
-def netDevices_checkbox_menu():
-    menu_window = tk.Toplevel()  # Create a new Toplevel window
-    menu_window.title("netDevices")
-    if dark_mode:
-        menu_window.config(bg="#333333")
-    if not dark_mode:
-        menu_window.config(bg="#E1E1E1")
+    root.config(menu=menu)
 
-    checkbox_vars = {}  # Dictionary to store checkbox variables
-
-    with open("device_list.txt", "r") as file:
-        items_str = file.read()
-        netDevice_id = ast.literal_eval(items_str)
-
-    if dark_mode:
-        selected_label = tk.Label(menu_window, text="Select Devices for Code Push:", background="#333333", foreground="white", highlightbackground="#2c2c2c")
-    if not dark_mode:
-        selected_label = tk.Label(menu_window, text="Select Devices for Code Push:", background="#E1E1E1", foreground="black", highlightbackground="#dcdcdc")
-    selected_label.pack(anchor="w")
-
-    # Create "Toggle All" button
-    toggle_all_button = ttk.Button(menu_window, text="Toggle All", command=lambda: toggle_all(checkbox_vars))
-    toggle_all_button.pack(anchor="w")
-
-    saved_items = load_checkbox_state()
-    for listed_netDevice in netDevice_id:
-        var = tk.BooleanVar(value=listed_netDevice in saved_items)
-        checkbox_vars[listed_netDevice] = var
-        check_button = tk.Checkbutton(menu_window, text=listed_netDevice[0], variable=var)
-        if dark_mode:
-            check_button.configure(background="#333333", foreground="white", highlightbackground="#2c2c2c", selectcolor="black")
-        if not dark_mode:
-            check_button.configure(background="#E1E1E1", foreground="black", highlightbackground="#dcdcdc", selectcolor="white")
-        check_button.pack(anchor="w")
-
-    ok_button = ttk.Button(menu_window, text="OK", command=lambda: update_selected_items(checkbox_vars, menu_window))
-    ok_button.pack()
-
-
-def toggle_all(checkbox_vars):
-    select_all_state = all(var.get() for var in checkbox_vars.values())  # Check if all checkboxes are already selected
-    for var in checkbox_vars.values():
-        var.set(not select_all_state)  # Toggle the state
-
-
-def open_checkbox_menu():
-    netDevices_checkbox_menu()
-
+categories = {
+    "Category 1": ["Item 1.1", "Item 1.2", "Item 1.3"],
+    "Category 2": ["Item 2.1", "Item 2.2", "Item 2.3"],
+    "Category 3": ["Item 3.1", "Item 3.2", "Item 3.3"],
+}
 
 def push_code_button():
     username = entry5.get()
@@ -164,9 +116,6 @@ def on_entry_focus_out(event):
 # Create form
 root = tk.Tk()
 
-select_netDevices_button = ttk.Button(root, text="Select Devices", command=lambda: open_checkbox_menu)
-select_netDevices_button.grid(row=9, column=1, padx=0, pady=5, sticky="ew")
-
 # Make the window full screen
 root.state("zoomed")
 
@@ -189,7 +138,6 @@ code_to_push_label = ttk.Label(root, text="Code to\nPush:")
 #
 entry7 = tk.Text(root, height=10, width=30, wrap=tk.WORD)
 #
-select_netDevices_button = ttk.Button(root, text="Select Network Devices", command=open_checkbox_menu)
 push_button = ttk.Button(root, text="Push Code", command=push_code_button)
 #
 output_text_4 = tk.Text(root, height=10, width=30, wrap=tk.WORD)
@@ -200,7 +148,6 @@ push_code_config_label.grid(row=0, column=0, padx=0, pady=5, sticky="swe")
 #
 code_to_push_label.grid(row=6, column=0, padx=0, pady=5, sticky="nw")
 entry7.grid(row=6, column=1, padx=0, pady=5, sticky="ew")
-select_netDevices_button.grid(row=11, column=1, padx=0, pady=5, sticky="ew")
 push_button.grid(row=12, column=1, padx=0, pady=5, sticky="ew")
 output_text_4.grid(row=9, column=1, padx=0, pady=5, sticky="ew")
 
@@ -250,6 +197,9 @@ root.resizable(True, True)
 
 # Set column weight to make entry fields scale horizontally
 root.grid_columnconfigure(1, weight=1)
+
+# Create selectable menu
+create_category_menu(categories)
 
 # Start the main event loop
 root.mainloop()
