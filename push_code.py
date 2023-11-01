@@ -145,8 +145,6 @@ def push_code_prompts(code_to_push, checked_options, output_text_4, username, pa
                 output_text_4.after(0, output_text_4.insert("2.0", line))
                 output_text_4.after(0, output_text_4.config(state=tk.DISABLED))
 
-            # print("Command(s) sent")
-
             # Save the complete output to a file
             time = datetime.datetime.now()
             time = str(time)
