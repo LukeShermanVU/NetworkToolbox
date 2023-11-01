@@ -10,7 +10,7 @@ import paramiko
 
 is_push_running = False
 
-def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, password):
+def push_code_prompts(code_to_push, checked_options, output_text_4, username, password):
     global is_push_running
 
     # Cancel push if another is already running
@@ -19,14 +19,17 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
         return
 
     # Notify user of changes
-    # print("Pushing:\n" + str(code_to_push) + "\nTo these Firewalls: " + str(firewalls_to_push))
+    # print("Pushing:\n" + str(code_to_push) + "\nTo these devices: " + str(devices_to_push))
     output_text_4.config(state=tk.NORMAL)  # Enable editing
     output_text_4.delete(1.0, tk.END)
-    output_text_4.insert(tk.END, "Pushing: \n" + str(code_to_push) + "\nTo these Firewalls: " + str(firewalls_to_push))
+    output_text_4.insert(tk.END, "Pushing: \n" + str(code_to_push) + "\nTo these devices: " + str(checked_options))
     output_text_4.config(state=tk.DISABLED)  # Disable editing
 
     # Popup confirmation window
-    result = messagebox.askyesno("Confirmation", "Are you sure you want to proceed?")
+    limited_lines = code_to_push.split('\n')
+    limited_lines = limited_lines[:10]
+    limited_lines = '\n'.join(limited_lines)
+    result = messagebox.askyesno("Confirmation", "Are you sure you want to proceed?" + "\n\n " + str(limited_lines))
     if result:
         pass
         # Code to execute if confirmed
@@ -52,13 +55,13 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
     # print(str(code_to_push))
 
 
-    def push_code(username, password, output_text_4, firewall_id, code_to_push):
+    def push_code(username, password, output_text_4, device_id, code_to_push):
         global is_push_running
 
         is_push_running = True
-        # print("Started thread for " + str(firewall_id))
+        # print("Started thread for " + str(device_id))
         # SSH connection information
-        hostname = firewall_id
+        hostname = device_id
         port = 22
         start_time = t.time()
         try:
@@ -75,10 +78,12 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
             # Send the enable command
             ssh_shell.send('enable\n')
 
-            # Wait for the password prompt and send the enable password
-            while not ssh_shell.recv_ready():
-                t.sleep(2)
-            ssh_shell.send(password + '\n')
+            # Wait for the password prompt and send the enable password - ONLY NEEDED ON FIREWALLS
+            last_output = ssh_shell.recv(16).decode('utf-8')
+            if "Password:" in last_output:
+                while not ssh_shell.recv_ready():
+                    t.sleep(2)
+                ssh_shell.send(password + '\n')
 
             # Wait for the enable prompt
             while not ssh_shell.recv_ready():
@@ -100,10 +105,10 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
             # print(code_to_push)
             for line in code_to_push:
                 if line == '':
-                    # print("Skipping empty line")
+                    print("Skipping empty line")
                     continue
 
-                # print("Current Line: " + line)
+                print("Current Line: " + line)
 
                 # Wait for shell to be ready
                 while not ssh_shell.recv_ready():
@@ -113,7 +118,7 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
 
                 # Get latest info
                 last_output = ssh_shell.recv(16).decode('utf-8')
-                # print(last_output)
+                print(last_output)
 
                 while ")#" not in last_output:
                     t.sleep(.1)
@@ -133,6 +138,7 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
                 ssh_shell.send(line + "\n")
 
                 output += ssh_shell.recv(4096).decode('utf-8')
+                print(output)
                 ## print(output)
                 output_text_4.after(0, output_text_4.config(state=tk.NORMAL))
                 output_text_4.after(0, output_text_4.delete("2.0", "2.end"))
@@ -162,16 +168,16 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
             ## print(ongoing_connections)
             output_text_4.after(0, output_text_4.config(state=tk.NORMAL))
             if ongoing_connections > 1:
-                output_text_4.after(0, output_text_4.insert("1.0", firewall_id + " Completed | " + str(
+                output_text_4.after(0, output_text_4.insert("1.0", device_id + " Completed | " + str(
                     ongoing_connections) + " remaining | Time: " + str(time_elapsed) + "\n"))
                 output_text_4.delete(2.0, tk.END)
             if ongoing_connections == 1:
-                output_text_4.after(0, output_text_4.insert("1.0", firewall_id + " Completed | Done | Time: " + str(time_elapsed) + "\n"))
+                output_text_4.after(0, output_text_4.insert("1.0", device_id + " Completed | Done | Time: " + str(time_elapsed) + "\n"))
                 output_text_4.delete(2.0, tk.END)
                 is_push_running = False
             output_text_4.after(0, output_text_4.config(state=tk.DISABLED))
         except Exception:
-            # print("Something went wrong with " + firewall_id + "'s thread")
+            # print("Something went wrong with " + device_id + "'s thread")
             output_text_4.after(0, output_text_4.config(state=tk.NORMAL))
             output_text_4.after(0, output_text_4.insert("2.0", " | " + hostname + " push FAILED | "))
             output_text_4.after(0, output_text_4.config(state=tk.DISABLED))
@@ -185,31 +191,33 @@ def push_code_prompts(code_to_push, firewalls_to_push, output_text_4, username, 
                 output_file.write(output)
 
         except Exception:
-            # print("Something went wrong with " + firewall_id + "'s thread")
+            # print("Something went wrong with " + device_id + "'s thread")
             output_text_4.after(0, output_text_4.config(state=tk.NORMAL))
             output_text_4.delete(2.0, "2.end")
             output_text_4.after(0, output_text_4.insert("2.0", "Are you on network? Check VPN. Double check your credentials"))
             output_text_4.after(0, output_text_4.config(state=tk.DISABLED))
 
-    def threaded_push(username, password, output_text_3, firewalls_to_push, code_to_push):
+    def threaded_push(username, password, output_text_3, devices_to_push, code_to_push):
         output_text_4.config(state=tk.NORMAL)
         output_text_4.delete(1.0, "1.end")
         output_text_4.insert(1.0, "Setting up SSH sessions... \n")
         output_text_4.config(state=tk.DISABLED)
         # print("Code Push Started")
 
-        for index, firewall_id in enumerate(firewalls_to_push):
-            # print(firewall_id)
-            ongoing_connections = (threading.active_count() - 1) // 2
-            if index == len(firewalls_to_push) - 1:
+        for index, device_id in enumerate(devices_to_push):
+            print(device_id)
+            print(len(devices_to_push))
+            print(devices_to_push)
+            ongoing_connections = (threading.active_count() - 1)
+            if device_id == len(devices_to_push) - 1:
                 # print("Iteration complete")
                 output_text_4.config(state=tk.NORMAL)
                 output_text_4.delete(1.0, "1.end")
                 output_text_4.insert(1.0, "SSH sessions created | " + str(ongoing_connections) + " remaining" + "\n")
                 output_text_4.config(state=tk.DISABLED)
             else:
-                thread = threading.Thread(target=push_code, args=(username, password, output_text_3, firewall_id[0], code_to_push))
+                thread = threading.Thread(target=push_code, args=(username, password, output_text_3, device_id, code_to_push))
                 thread.start()
                 t.sleep(.2)
 
-    threaded_push(username, password, output_text_4, firewalls_to_push, code_to_push)
+    threaded_push(username, password, output_text_4, checked_options, code_to_push)
