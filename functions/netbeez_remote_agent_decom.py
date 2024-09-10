@@ -1,5 +1,8 @@
 def netbeez_decom():
-    print("Running NetBeez decom")
+    def log_to_console(message):
+        print(f"<script>console.log('{message}');</script>")
+
+    log_to_console("Running NetBeez decom")
 
     import requests
     import datetime
@@ -30,8 +33,8 @@ def netbeez_decom():
         if response.status_code == 200:
             return response_data.get("data", [])
         else:
-            print("Error getting non-active agents:")
-            print(response_data)
+            log_to_console("Error getting non-active agents:")
+            log_to_console(response_data)
             return []
 
     def delete_agent(agent_id):
@@ -41,18 +44,18 @@ def netbeez_decom():
         response = requests.delete(url, headers=headers, verify=False)
 
         if response.status_code == 204:
-            print(f"Agent with ID {agent_id} deleted successfully.")
+            log_to_console(f"Agent with ID {agent_id} deleted successfully.")
         else:
-            print(f"Error deleting agent with ID {agent_id}: {response.text}")
+            log_to_console(f"Error deleting agent with ID {agent_id}: {response.text}")
 
     non_active_agents = get_non_active_agents()
 
     if not non_active_agents:
-        print(f"No non-active agents found with active_ts < {LAST_ACTIVE_TS}.")
+        log_to_console(f"No non-active agents found with active_ts < {LAST_ACTIVE_TS}.")
     else:
-        print(f"Found {len(non_active_agents)} non-active agents:")
+        log_to_console(f"Found {len(non_active_agents)} non-active agents:")
         for agent in non_active_agents:
-            print(f"Removing {agent}")
+            log_to_console(f"Removing {agent}")
             agent_id = agent.get("id")
             if agent_id:
                 delete_agent(agent_id)

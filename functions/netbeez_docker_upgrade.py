@@ -3,10 +3,6 @@
 # 1) Download NetBeez Docker image locally (Docker Desktop must be running)
 import subprocess
 import time
-import tkinter as tk
-from tkinter import messagebox
-import json
-
 import paramiko
 
 def netbeez_upgrade(username, password):
