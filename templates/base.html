@@ -35,16 +35,16 @@
             background-color: #f8f8f8; /* Changes background on hover */
         }
         .button {
-        background-color: #007BFF; /* Example blue background */
-        color: white; /* White text color */
-        border: 1px solid black; /* No border */
-        cursor: pointer; /* Cursor indicates clickable button */
+            background-color: #007BFF; /* Example blue background */
+            color: white; /* White text color */
+            border: 1px solid black; /* No border */
+            cursor: pointer; /* Cursor indicates clickable button */
         }
         button:hover {
-        background-color: #0056b3; /* Darker blue on hover */
+            background-color: #0056b3; /* Darker blue on hover */
         }
         form div {
-        margin-bottom: 10px; /* adjust this value as needed to add space between form elements and the submit button */
+            margin-bottom: 10px; /* adjust this value as needed to add space between form elements and the submit button */
         }
     </style>
     {% block extra_styles %}{% endblock %}
@@ -53,10 +53,7 @@
     {% if 'username' in session %}
     <div class="nav">
         <a href="{{ url_for('landing') }}">Home 🏠</a>
-        <a href="{{ url_for('push_code') }}">Push Code 📨</a>
-        <a href="{{ url_for('search') }}">Search 🔍</a>
-        <a href="{{ url_for('config_helper') }}">Config Helper 🤖</a>
-        <a href="{{ url_for('monitoring_tools') }}">Monitoring 🩺</a>
+        <a href="{{ url_for('scheduled_tasks') }}">Scheduled tasks 🤖</a>
         <a href="{{ url_for('logout') }}">Logout ✗</a>
     </div>
     {% endif %}

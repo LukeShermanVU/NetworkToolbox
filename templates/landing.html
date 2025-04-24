@@ -1,34 +1,13 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Network Toolbox</title>
-    <style>
-        body { 
-            font-family: Arial, sans-serif; 
-            margin: 50px; 
-        }
-        .header { 
-            font-size: 24px; 
-            font-weight: bold; 
-            margin-bottom: 20px; 
-        }
-        .subheader {
-            font-size: 18px;
-            margin-top: 10px;
-        }
-        .timestamp {
-            margin-top: 20px;
-            font-size: 16px;
-            color: #555;
-        }
-    </style>
-</head>
-<body>
-    <div class="header">Network Toolbox</div>
-    <div class="subheader">NetBeez decoms running in background</div>
-    <div class="timestamp">
-        Last decom ran at: {{ last_run_time if last_run_time else "Not yet run" }}
+{% extends "base.html" %}
+
+{% block title %}Network Toolbox{% endblock %}
+
+{% block content %}
+    {% if 'username' in session %}
+        <div class="header">Welcome, {{ session['username'].replace('_', ' ') }}!</div>
+    <div class="nav">
+        {% else %}
+          <a href="{{ url_for('login') }}">Login</a>
+        {% endif %}
     </div>
-</body>
-</html>
+{% endblock %}
