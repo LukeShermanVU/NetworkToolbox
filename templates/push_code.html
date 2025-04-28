@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Push Code{% endblock %}
+
+{% block container_class %}push-code-container{% endblock %}
+
+{% block extra_styles %}
+<style>
+.push-code-container {
+    margin: 50px;
+    text-align: left; /* Ensure left-aligned layout only for this page */
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header">Push Code 📤</div>
+
+<!-- Layout -->
+<div style="display: flex;">
+    
+    <!-- Left: Group List -->
+    <div style="width: 20%; padding-right: 20px; text-align: left;">
+        <h3>Groups</h3>
+        <div id="groupList">
+            {% for prefix in grouped_devices.keys() %}
+                <div style="cursor: pointer; margin-bottom: 5px;" onclick="showGroup('{{ prefix }}')">{{ prefix }}</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Right: Search + Results/Devices -->
+    <div style="width: 80%;">
+        <!-- Search Bar -->
+        <input type="text" id="deviceSearch" placeholder="Search for devices..." onkeyup="searchDevices()" style="width: 80%; padding: 8px; margin-bottom: 20px;">
+        
+        <!-- Results -->
+        <div id="searchResults" style="margin-bottom: 30px;"></div>
+
+        <!-- Devices in Selected Group -->
+        <div id="groupDevices"></div>
+    </div>
+
+</div>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <ul>
+    {% for message in messages %}
+      <li>{{ message }}</li>
+    {% endfor %}
+    </ul>
+  {% endif %}
+{% endwith %}
+
+<script>
+var allDevices = {{ grouped_devices | tojson }};
+
+function renderDeviceForm(devices, title, containerId) {
+    var html = "<form method='POST'><h3>" + title + "</h3>";
+
+    for (var i = 0; i < devices.length; i++) {
+        var hostname = devices[i][0];
+        var ip = devices[i][1];
+        html += "<div style='text-align: right; margin-right: 50px;'><input type='checkbox' name='devices' value='" + ip + "' id='" + hostname + "'>";
+        html += "<label for='" + hostname + "'>" + hostname + " (" + ip + ")</label></div>";
+    }
+
+    html += `<br>
+        <label for="code">Code to Push:</label><br>
+        <textarea name="code" id="code" rows="10" cols="50" required></textarea><br><br>
+        <input type="checkbox" id="ignore_option" name="ignore_option" value="true">
+        <label for="ignore_option">Ignore Other Active Sessions</label><br>
+        <input type="checkbox" id="write_mem" name="write_mem" value="true">
+        <label for="write_mem">Write Memory After Push</label><br><br>
+        <button type="submit" class="button">Push Code</button>
+    </form>`;
+
+    document.getElementById(containerId).innerHTML = html;
+}
+
+function showGroup(prefix) {
+    document.getElementById('deviceSearch').value = ""; // Clear search bar
+    document.getElementById('searchResults').innerHTML = ""; // Clear search results
+
+    var devices = allDevices[prefix];
+    renderDeviceForm(devices, "Devices in " + prefix, 'groupDevices');
+}
+
+function searchDevices() {
+    var searchInput = document.getElementById('deviceSearch').value.toUpperCase();
+    var matches = [];
+
+    if (searchInput.length === 0) {
+        document.getElementById('searchResults').innerHTML = "";
+        return;
+    }
+
+    for (var prefix in allDevices) {
+        var devices = allDevices[prefix];
+        for (var i = 0; i < devices.length; i++) {
+            var hostname = devices[i][0];
+            var ip = devices[i][1];
+
+            if (hostname.toUpperCase().includes(searchInput)) {
+                matches.push([hostname, ip]);
+            }
+        }
+    }
+
+    renderDeviceForm(matches, "Search Results", 'searchResults');
+    document.getElementById('groupDevices').innerHTML = ""; // Clear group devices
+}
+</script>
+
+{% endblock %}

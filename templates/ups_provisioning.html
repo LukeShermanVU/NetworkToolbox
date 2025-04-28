@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}UPS Provisioning{% endblock %}
+
+{% block content %}
+<div class="header">UPS Provisioning ⚡</div>
+
+<form method="POST">
+    <div>
+        <label for="device_name">Device Name:</label><br>
+        <input type="text" id="device_name" name="device_name" required>
+    </div>
+    <div>
+        <label for="location">Location:</label><br>
+        <input type="text" id="location" name="location" required>
+    </div>
+    <div>
+        <label for="ip_address">IP Address:</label><br>
+        <input type="text" id="ip_address" name="ip_address" required>
+    </div>
+    <div>
+        <input type="submit" value="Submit" class="button">
+    </div>
+</form>
+
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Provisioning{% endblock %}
+
+{% block content %}
+<div class="header">Provisioning 🛠️</div>
+<p>Welcome to the Provisioning page!</p>
+
+<!-- New UPS Provisioning Button -->
+<form action="{{ url_for('ups_provisioning') }}" method="get">
+    <button type="submit" class="button">UPS Provisioning ⚡</button>
+</form>
+{% endblock %}
