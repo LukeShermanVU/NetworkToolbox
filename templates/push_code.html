@@ -8,6 +8,7 @@
 <style>
     .push-code-container {
         margin: 50px;
+        margin-top: 50px;
         text-align: left;
     }
     #groupList {
@@ -43,14 +44,13 @@
 {% endblock %}
 
 {% block content %}
-<div class="header">Push Code 📤</div>
+<div class="header">Groups:</div>
 
 <!-- Layout -->
 <div style="display: flex;">
     
     <!-- Left: Group List -->
     <div style="width: 20%; padding-right: 20px; text-align: left;">
-        <h3>Groups</h3>
         <div id="groupList">
             {% for prefix in grouped_devices.keys() %}
                 <div style="cursor: pointer;" onclick="showGroup('{{ prefix }}')">{{ prefix }}</div>
@@ -61,7 +61,7 @@
     <!-- Right: Search + Results/Devices -->
     <div style="width: 80%;">
         <!-- Search Bar -->
-        <input type="text" id="deviceSearch" placeholder="Search for devices..." onkeyup="searchDevices()" style="width: 80%; padding: 8px; margin-bottom: 20px;">
+        <input type="text" id="deviceSearch" placeholder="Search for devices..." onkeyup="searchDevices()" style="width: 80%; padding: 8px; margin-bottom: 20px; text-align: left">
         
         <!-- Results -->
         <div id="searchResults" style="margin-bottom: 30px;"></div>
@@ -83,27 +83,53 @@
 {% endwith %}
 
 <script>
+
+var selectedDevices = {}; // Key: hostname, Value: [hostname, ip]
 var allDevices = {{ grouped_devices | tojson }};
 
 function renderDeviceForm(devices, title, containerId) {
-    var html = "<form method='POST'><h3>" + title + "</h3>";
+    let html = `<form method="POST">
+    <div style="display: flex; gap: 40px; align-items: flex-start;">
+        <div style="flex: 1;">        
+            <h3>Available Devices</h3><ul id="listOne">`;
 
-    for (var i = 0; i < devices.length; i++) {
-        var hostname = devices[i][0];
-        var ip = devices[i][1];
-        html += "<div style='text-align: right; margin-right: 50px;'><input type='checkbox' name='devices' value='" + ip + "' id='" + hostname + "'>";
-        html += "<label for='" + hostname + "'>" + hostname + " (" + ip + ")</label></div>";
+    for (let i = 0; i < devices.length; i++) {
+        const hostname = devices[i][0];
+        const ip = devices[i][1];
+
+        if (!(hostname in selectedDevices)) {
+            html += `
+                <li>
+                    <label for="${hostname}">${hostname} (${ip})</label>
+                    <input type="checkbox" id="${hostname}" name="devices" value="${ip}">
+                </li>`;
+        }
     }
 
-    html += `<br>
-        <label for="code">Code to Push:</label><br>
+    html += `</ul></div><div style="flex: 1;">
+        <h3>Selected Devices</h3><ul id="listTwo">`;
+
+    for (const [hostname, ip] of Object.values(selectedDevices)) {
+        html += `
+            <li>
+                <label for="${hostname}">${hostname} (${ip})</label>
+                <input type="checkbox" id="${hostname}" name="devices" value="${ip}" checked>
+            </li>`
+    }
+
+    html += `</ul></div><div style="flex: 1;">
+        <h3>Code to Push:</h3>
         <textarea name="code" id="code" rows="10" cols="50" required></textarea><br><br>
+
         <input type="checkbox" id="ignore_option" name="ignore_option" value="true">
         <label for="ignore_option">Ignore Other Active Sessions</label><br>
+
         <input type="checkbox" id="write_mem" name="write_mem" value="true">
         <label for="write_mem">Write Memory After Push</label><br><br>
+
         <button type="submit" class="button">Push Code</button>
-    </form>`;
+    </div>
+    </form>`
 
     document.getElementById(containerId).innerHTML = html;
 }
@@ -113,17 +139,12 @@ function showGroup(prefix) {
     document.getElementById('searchResults').innerHTML = ""; // Clear search results
 
     var devices = allDevices[prefix];
-    renderDeviceForm(devices, "Devices in " + prefix, 'groupDevices');
+    renderDeviceForm(devices, "", 'groupDevices');
 }
 
 function searchDevices() {
     var searchInput = document.getElementById('deviceSearch').value.toUpperCase();
     var matches = [];
-
-    if (searchInput.length === 0) {
-        document.getElementById('searchResults').innerHTML = "";
-        return;
-    }
 
     for (var prefix in allDevices) {
         var devices = allDevices[prefix];
@@ -137,9 +158,31 @@ function searchDevices() {
         }
     }
 
-    renderDeviceForm(matches, "Search Results", 'searchResults');
+    renderDeviceForm(matches, "", 'searchResults');
     document.getElementById('groupDevices').innerHTML = ""; // Clear group devices
 }
 </script>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function(){
+    $(document).on('click', 'input[type=checkbox][name=devices]', function() {
+        var t = $(this);
+        var li = t.closest('li');
+        var label = li.find('label').text();
+        var hostname = t.attr('id');
+        var ip = t.val();
+
+        if (t.is(':checked')) {
+            selectedDevices[hostname] = [hostname, ip];
+            $('#listTwo').append(li);
+        } else {
+            delete selectedDevices[hostname];
+            $('#listOne').append(li);
+        }
+    });
+});
+</script>
+
 
 {% endblock %}
