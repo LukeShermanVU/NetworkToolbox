@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Push Information{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .header { font-size: 24px; font-weight: bold; color: green; }
+    .firewalls, .code { margin-top: 20px; text-align: left; }
+    .firewalls div { display: block; margin: 5px; }
+    .firewalls span {
+        font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif;
+        font-size: 18px;
+        margin-left: 10px;
+    }
+    .button { display: inline-block; margin-top: 20px; padding: 10px 20px; font-size: 16px; text-decoration: none; color: white; background-color: blue; border-radius: 5px; }
+    pre { background: #f4f4f4; padding: 10px; }
+    .firewall-progress { margin-top: 10px; }
+    #messages { margin-top: 20px; }
+    .complete { color: darkgreen; text-decoration: line-through; }
+    .error { color: red; text-decoration: line-through; font-weight: bold; }
+    .other-user { color: orange; font-weight: bold; }
+    #countdown { font-size: 18px; color: red; margin-top: 10px; }
+
+    .hourglass-animated {
+        font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif;
+        font-size: 18px;
+        margin-left: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header">Code Push In Progress!</div>
+<div id="countdown">
+    <a href="{{ url_for('push_log') }}" target="_blank" class="button">View Logs</a>
+</div>
+
+<div class="firewalls">
+  <h3>Selected Firewalls:</h3>
+  <div id="firewalls">
+    {% for fw in firewalls %}
+      <div id="firewall-{{ fw }}">{{ fw }}
+        <span id="status-{{ fw }}"
+          class="{% if completion_status[fw] == '⌛' %}hourglass-animated{% endif %}">
+          {{ completion_status[fw] }}
+        </span>
+        <span id="progress-{{ fw }}"></span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="code">
+  <h3>Code Pushed:</h3>
+  <pre>{{ code }}</pre>
+</div>
+
+<div class="option">
+  <h3>Ignore Other Users: {{ 'Yes' if ignore_option else 'No' }}</h3>
+</div>
+<div class="option">
+  <h3>Write Memory: {{ 'Yes' if write_mem else 'No' }}</h3>
+</div>
+
+<div id="messages"></div>
+<a href="{{ url_for('push_code') }}" class="button">Back to Push Code</a>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+<script>
+  const uniquePushId = "{{ unique_id }}";
+  const maxRefreshes = 24;
+  const refreshInterval = 5000;
+
+  const refreshKey = `refreshCount_${uniquePushId}`;
+  let refreshCount = parseInt(localStorage.getItem(refreshKey)) || 0;
+
+  if (refreshCount < maxRefreshes) {
+    refreshCount++;
+    localStorage.setItem(refreshKey, refreshCount);
+    setTimeout(() => {
+      location.reload();
+    }, refreshInterval);
+  } else {
+    localStorage.removeItem(refreshKey);
+  }
+
+  // Optional cleanup: clear old refresh counts for other pushes
+  for (let key in localStorage) {
+    if (key.startsWith('refreshCount_') && key !== refreshKey) {
+      localStorage.removeItem(key);
+    }
+  }
+
+  function startHourglassAnimation() {
+    const elements = document.querySelectorAll('.hourglass-animated');
+    elements.forEach(el => {
+      let dots = 0;
+      const base = "⌛";
+      const interval = setInterval(() => {
+        if (!el.classList.contains('hourglass-animated')) {
+          clearInterval(interval);
+          return;
+        }
+        el.textContent = base + ".".repeat(dots);
+        dots = (dots + 1) % 4;
+      }, 500);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", startHourglassAnimation);
+
+  var socketURL = window.location.protocol + '//' + window.location.hostname + (window.location.port ? ':' + window.location.port : '');
+  console.log("Connecting to Socket.IO server at:", socketURL);
+
+  var socket = io.connect(socketURL, {
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+      timeout: 20000,
+      autoConnect: true
+  });
+
+  socket.on('connect', () => {
+      console.log('Successfully connected to the server');
+  });
+
+  socket.on('update_progress', function(data) {
+    console.log('Update progress event received:', data);
+    var firewall = data.firewall;
+    var progress = data.progress;
+    var progressSpan = document.getElementById('progress-' + firewall);
+    var firewallDiv = document.getElementById('firewall-' + firewall);
+    var statusSpan = document.getElementById('status-' + firewall);
+
+    if (statusSpan) {
+      statusSpan.classList.remove('hourglass-animated');
+    }
+
+    if (progressSpan) {
+      if (progress.includes('ERROR')) {
+        progressSpan.textContent = 'ERROR';
+        firewallDiv.classList.add('error');
+        statusSpan.textContent = '';
+      } else if (progress == -1) {
+        progressSpan.textContent = 'OTHER USER LOGGED IN';
+        firewallDiv.classList.add('other-user');
+        statusSpan.textContent = '';
+      } else {
+        progressSpan.textContent = progress + "%";
+
+        if (progress == 100) {
+          firewallDiv.classList.add('complete');
+          statusSpan.classList.remove('hourglass-animated');
+          statusSpan.textContent = '✓';
+        } else {
+          firewallDiv.classList.remove('complete');
+          statusSpan.textContent = "⌛";
+          statusSpan.classList.add('hourglass-animated');
+          startHourglassAnimation();
+        }
+      }
+    }
+  });
+</script>
+{% endblock %}

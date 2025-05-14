@@ -132,6 +132,14 @@ function renderDeviceForm(devices, title, containerId) {
     </form>`
 
     document.getElementById(containerId).innerHTML = html;
+
+    document.querySelector(`#${containerId} form`).addEventListener('submit', function(event) {
+        if (Object.keys(selectedDevices).length == 0){
+            alert("Please select at least one device before pushing code.")
+            event.preventDefault(); // Stop form submission
+        }
+    }
+    )
 }
 
 function showGroup(prefix) {
@@ -166,6 +174,7 @@ function searchDevices() {
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function(){
+    renderDeviceForm([], "", 'groupDevices')
     $(document).on('click', 'input[type=checkbox][name=devices]', function() {
         var t = $(this);
         var li = t.closest('li');
