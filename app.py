@@ -75,6 +75,12 @@ def push_code():
         ignore_option = request.form.get('ignore_option') == 'true'
         write_mem = request.form.get('write_mem') == 'true'
 
+        # Save the code to the expected config file
+        config_file_path = os.path.join('resources', 'tftp', 'configToUpload', 'config.txt')
+        os.makedirs(os.path.dirname(config_file_path), exist_ok=True)
+        with open(config_file_path, 'w') as f:
+            f.write(code_to_push)
+
         unique_id = str(uuid.uuid4())
         session['push_info'] = {
             'firewalls': selected_devices,
