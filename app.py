@@ -1,13 +1,14 @@
 import os
 import threading
 import paramiko
-from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import datetime
 from flask import Flask, send_from_directory, redirect, url_for, render_template, request, session, flash
 import ast
 import uuid
 import subprocess
 import logging
+from functions.monitoring.downloadConfig import downloadConfig
+import socket
 
 # Set up logging
 logging.basicConfig(
@@ -83,7 +84,7 @@ def push_code():
 
         unique_id = str(uuid.uuid4())
         session['push_info'] = {
-            'firewalls': selected_devices,
+            'network_devices': selected_devices,
             'code': code_to_push,
             'ignore_option': ignore_option,
             'write_mem': write_mem,
@@ -126,12 +127,12 @@ def push_information():
     push_info = session['push_info']
     return render_template(
         'push_information.html',
-        firewalls=push_info['firewalls'],
+        network_devices=push_info['network_devices'],
         code=push_info['code'],
         ignore_option=push_info['ignore_option'],
         write_mem=push_info['write_mem'],
         unique_id=push_info['unique_id'],
-        completion_status={fw: "⌛" for fw in push_info['firewalls']}
+        completion_status={fw: "⌛" for fw in push_info['network_devices']}
     )
 
 import re
@@ -165,6 +166,24 @@ def push_log():
 
     except Exception as e:
         return render_template('push_log.html', error=f"Error reading log: {str(e)}")
+
+def load_network_devices(filename):
+    with open(filename, 'r') as file:
+        file_content = file.read()
+        network_devices = ast.literal_eval(file_content)
+    return network_devices
+
+def get_local_ip():
+    hostname = socket.gethostname()
+    local_ip = socket.gethostbyname(hostname)
+    return local_ip
+
+@app.route("/backup_network_devices", methods=["POST"])
+def backup_network_devices():
+    if 'username' in session:
+        run_backup(session['username'], session['password'])
+        return "Backup started", 200
+    return redirect(url_for('login'))
 
 @app.route("/provisioning")
 def provisioning():
@@ -236,24 +255,38 @@ def home():
         return redirect(url_for('login'))
     return redirect(url_for('landing'))
 
+def run_backup(username, password):
+    if not username or not password:
+        logging.warning("run_backup called with missing credentials. Skipping backup.")
+        return
+
+    logging.info(f"run_backup triggered for user: {username}")
+
+    thread_backup_network_devices = threading.Thread(
+        target=downloadConfig,
+        args=(username, password)
+    )
+    thread_backup_network_devices.start()
+
 @app.route("/landing")
 def landing():
+    logging.info("Entered /landing route")
+
     if 'username' not in session:
+        logging.warning("No session['username'] found — redirecting to /login")
         return redirect(url_for('login'))
+
+    logging.info(f"/landing accessed by user: {session['username']}")
+
+    # REMOVE the backup_started check:
+    logging.info(f"Triggering backup for user: {session['username']}")
+    thread = threading.Thread(
+        target=run_backup,
+        args=(session['username'], session['password'])
+    )
+    thread.start()
+
     return render_template('landing.html', username=session.get('username'))
-
-def run_scheduled_tasks():
-    thread_auto_decom = threading.Thread(target=scheduled_tasks_thread)
-    thread_auto_decom.start()
-
-def scheduled_tasks_thread():
-    global last_run_time
-    last_run_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    logging.debug(f"Scheduled task ran at {last_run_time}")
-
-scheduler = BackgroundScheduler()
-scheduler.add_job(run_scheduled_tasks, 'cron', minute='*/10')
-scheduler.start()
 
 @app.before_request
 def before_request():
@@ -263,3 +296,4 @@ def before_request():
 
 if __name__ == "__main__":
     app.run()
+ 
