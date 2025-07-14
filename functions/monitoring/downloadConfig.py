@@ -1,7 +1,14 @@
 import paramiko
 import time
+import getpass
+import os
+from datetime import datetime
 
-DEVICE_FILE = "resources/network_devices.txt"
+# Base path relative to this script
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+RESOURCE_DIR = os.path.abspath(os.path.join(BASE_DIR, "../../resources"))
+DEVICE_FILE = os.path.join(RESOURCE_DIR, "network_devices.txt")
+BACKUP_DIR = os.path.join(RESOURCE_DIR, "backups")
 
 def downloadConfig(USERNAME, PASSWORD):
     def wait_for_prompt(shell, prompt="#", timeout=15):
@@ -20,7 +27,7 @@ def downloadConfig(USERNAME, PASSWORD):
 
     # Load devices
     with open(DEVICE_FILE, "r") as f:
-        devices = eval(f.read())  # Careful — this trusts the file content
+        devices = eval(f.read())  # Be cautious with eval()
 
     for name, ip in devices:
         print(f"🔄 Connecting to {name} ({ip})")
@@ -53,11 +60,21 @@ def downloadConfig(USERNAME, PASSWORD):
                 else:
                     cleaned.append(line)
 
-            filename = f"resources/backups/{name}_running_config.txt"
+            os.makedirs(BACKUP_DIR, exist_ok=True)  # Ensure backup dir exists
+            # Create dated filename
+            date_suffix = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = os.path.join(BACKUP_DIR, f"{name}_running_config_{date_suffix}.txt")
             with open(filename, "w") as file:
                 file.write("\n".join(cleaned))
 
             print(f"✅ Saved config to {filename}")
 
+
         except Exception as e:
             print(f"❌ Failed to connect to {name} ({ip}): {e}")
+
+# Entry point
+if __name__ == "__main__":
+    username = input("Enter SSH username: ")
+    password = getpass.getpass("Enter SSH password: ")
+    downloadConfig(username, password)
