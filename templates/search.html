@@ -1,8 +1,76 @@
-{% extends "base.html" %}
-
-{% block title %}Search{% endblock %}
-
-{% block content %}
-<div class="header">Search 🔍</div>
-<p>Welcome to the Search page!</p>
-{% endblock %}
+<!doctype html>
+<html lang="en">
+  <head>
+    {% extends "base.html" %}
+    <meta charset="utf-8">
+    <title>Firewall Toolbox - Search</title>
+    {% block extra_styles %}
+    <style>
+      .search-bar, .button {
+        font-size: 16px;
+        padding: 10px 20px;
+        box-sizing: border-box;
+      }
+      .search-bar {
+        width: 30%;
+      }
+      .disclaimer {
+        font-size: 12px;
+        color: #666;
+        margin-top: 10px;
+        margin-bottom: 20px;
+      }
+      .results pre {
+        font-family: monospace;
+        font-size: 14px;
+        white-space: pre-wrap; /* Preserve spacing and line breaks */
+        line-height: 1.5;
+        margin: 0;
+      }
+      .search-term {
+        font-weight: bold;
+        margin-top: 20px;
+      }
+      a.object-link {
+        color: blue;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      a.object-link:hover {
+        text-decoration: none; /* Optional: Remove underline on hover */
+      }
+      .hoverable-line {
+        font-family: monospace;
+        font-size: 14px;
+        white-space: pre-wrap;
+        cursor: pointer;
+      }
+      .hoverable-line:hover {
+        background-color: #f0f0f0; /* Optional: Highlight line on hover */
+      }
+    </style>
+    {% endblock %}
+  </head>
+  <body>
+    {% block title %}Search{% endblock %}
+    
+    {% block content %}
+      <div class="header">Search</div>
+      <form method="POST">
+        <input type="text" name="search_query" placeholder="Regex is supported" class="search-bar" value="{{ search_query }}">
+        <button type="submit" class="button">Search</button>
+      </form>
+      {% if search_query %}
+        <div class="search-term">Search Term: {{ search_query }}</div>
+      {% endif %}
+      {% if result %}
+        <div class="results">
+          {{ result | safe }}
+        </div>
+      {% endif %}
+      <div class="disclaimer">
+        <p>This tool searches the latest backup of network devices found <a href="http://pdw01nettools01/backups">here</a>. Last Update: {{ last_updated_time }}</p>
+      </div>
+    {% endblock %}
+  </body>
+</html>

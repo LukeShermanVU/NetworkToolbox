@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Backup Files - Network Toolbox</title>
+</head>
+{% extends "base.html" %}
+<body>
+{% block title %}Backup Files - Network Toolbox{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .container {
+        margin: 50px;
+        text-align: left;
+    }
+    .header {
+        font-size: 24px;
+        font-weight: bold;
+        text-align: center;
+    }
+    .category-title {
+        font-size: 20px;
+        font-weight: bold;
+        cursor: pointer;
+        margin: 10px 0;
+        color: #0056b3;
+    }
+    .category-title:hover {
+        text-decoration: underline;
+    }
+    .file-list {
+        list-style-type: none;
+        padding: 0;
+        margin: 0;
+        display: none; /* Initially hidden */
+    }
+    li {
+        margin: 10px 0;
+    }
+    a {
+        text-decoration: none;
+        color: blue;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="header">Available Backup Files</div>
+    {% for category, files in categories.items() %}
+    <div class="category">
+        <div class="category-title" onclick="toggleCategory('{{ category|replace(' ', '_') }}')">
+            {{ category }}
+        </div>
+        <ul id="file-list-{{ category|replace(' ', '_') }}" class="file-list">
+            {% for file in files %}
+            <li>
+                <a href="{{ url_for('backup_view', filename=file) }}">{{ file }}</a>
+                <a href="{{ url_for('download_backup', filename=file) }}">(Download)</a>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+    function toggleCategory(categoryId) {
+        var fileList = document.getElementById("file-list-" + categoryId);
+        if (fileList.style.display === "none" || fileList.style.display === "") {
+            fileList.style.display = "block";
+        } else {
+            fileList.style.display = "none";
+        }
+    }
+</script>
+{% endblock %}
+</body>
+</html>

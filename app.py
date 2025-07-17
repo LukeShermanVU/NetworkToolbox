@@ -1,5 +1,5 @@
 import os
-import threading
+from threading import Thread
 import paramiko
 from datetime import datetime
 from flask import Flask, send_from_directory, redirect, url_for, render_template, request, session, flash
@@ -8,7 +8,10 @@ import uuid
 import subprocess
 import logging
 from functions.monitoring.downloadConfig import downloadConfig
+from functions.monitoring.searchConfig import search_net_obj
 import socket
+from collections import defaultdict
+
 
 # Set up logging
 logging.basicConfig(
@@ -132,7 +135,7 @@ def push_information():
         ignore_option=push_info['ignore_option'],
         write_mem=push_info['write_mem'],
         unique_id=push_info['unique_id'],
-        completion_status={fw: "⌛" for fw in push_info['network_devices']}
+        completion_status={net: "⌛" for net in push_info['network_devices']}
     )
 
 import re
@@ -178,24 +181,108 @@ def get_local_ip():
     local_ip = socket.gethostbyname(hostname)
     return local_ip
 
-@app.route("/backup_network_devices", methods=["POST"])
-def backup_network_devices():
+@app.route("/search", methods=["POST", "GET"])
+def search():
     if 'username' in session:
-        run_backup(session['username'], session['password'])
-        return "Backup started", 200
+        search_query = ""  # Initialize search_query to an empty string
+        result = None
+        if request.method == "POST":
+            search_query = request.form['search_query']
+            result = perform_search(search_query)  # This function returns the formatted result as HTML
+
+        # Include the last updated time
+        last_updated_time = get_last_modified_time('resources/backups')
+
+        return render_template('search.html', result=result, search_query=search_query, last_updated_time=last_updated_time)
     return redirect(url_for('login'))
+
+def get_last_modified_time(folder_path):
+    """Returns the time difference between the current time and the last modified time of the most recently updated file in a given folder."""
+    try:
+        files = os.listdir(folder_path)
+        if not files:
+            return "No files found"
+        
+        full_paths = [os.path.join(folder_path, file) for file in files]
+        latest_file = max(full_paths, key=os.path.getmtime)
+        last_modified_time = os.path.getmtime(latest_file)
+        last_modified_datetime = datetime.fromtimestamp(last_modified_time)
+        
+        current_time = datetime.now()
+        time_difference = current_time - last_modified_datetime
+        
+        days = time_difference.days
+        seconds = time_difference.seconds
+        hours = seconds // 3600
+        minutes = (seconds % 3600) // 60
+        
+        return f"{days} days, {hours} hours, and {minutes} minutes ago"
+    except Exception as e:
+        return f"An error occurred: {str(e)}"
+
+@app.route("/backups")
+def list_backups():
+    if 'username' in session:
+        try:
+            files = os.listdir('resources/backups')  # Adjust path if necessary
+            # Categorize files by extracting the prefix before the date
+            categorized_files = defaultdict(list)
+            for file in files:
+                match = re.match(r"([^_]+)_", file)
+                if match:
+                    prefix = match.group(1)
+                    categorized_files[prefix].append(file)
+
+            # Sort files within each category
+            for key in categorized_files.keys():
+                categorized_files[key].sort(reverse=True)
+
+        except OSError:
+            flash('Failed to access the backups directory')
+            return redirect(url_for('landing'))
+
+        return render_template('backups_listing.html', categories=categorized_files)
+    else:
+        return redirect(url_for('login'))
+
+@app.route("/backups/download/<filename>")
+def download_backup(filename):
+    if 'username' in session:
+        directory = 'resources/backups'  # Adjust path if necessary
+        try:
+            return send_from_directory(directory, filename, as_attachment=True)
+        except FileNotFoundError:
+            flash('File not found')
+            return redirect(url_for('list_backups'))
+    else:
+        return redirect(url_for('login'))
+    
+@app.route("/backups/view/<filename>")
+def backup_view(filename):
+    if 'username' in session:
+        directory = 'resources/backups'  # Adjust path if necessary
+        try:
+            return send_from_directory(directory, filename, as_attachment=False, mimetype='text/plain')
+        except FileNotFoundError:
+            flash('File not found')
+            return redirect(url_for('list_backups'))
+        except Exception as e:
+            flash(f'An error occurred: {str(e)}')
+            return redirect(url_for('list_backups'))
+    else:
+        return redirect(url_for('login'))
+
+def perform_search(query):
+    result = search_net_obj(query)
+    # Convert new lines to HTML line breaks
+    result = result.replace("\n", "<br>")
+    return result
 
 @app.route("/provisioning")
 def provisioning():
     if 'username' not in session:
         return redirect(url_for('login'))
     return render_template('provisioning.html')
-
-@app.route("/search")
-def search():
-    if 'username' not in session:
-        return redirect(url_for('login'))
-    return render_template('search.html')
 
 @app.route("/ups_provisioning", methods=["GET", "POST"])
 def ups_provisioning():
@@ -222,6 +309,21 @@ def login():
                 session['username'] = username
                 session['password'] = password
                 logged_in_users[username] = True
+
+                # Defensive copy
+                user = username
+                pwd = password
+
+                # Start backup in background
+                def start_backup():
+                    try:
+                        logging.info(f"Initiating config backup for user '{user}' after login.")
+                        downloadConfig(user, pwd)
+                    except Exception as e:
+                        logging.error(f"Backup failed after login for {user}: {e}", exc_info=True)
+
+                Thread(target=start_backup).start()
+
                 return redirect(url_for('landing'))
             else:
                 flash('Login failed after multiple attempts. Please check your credentials.')
@@ -231,6 +333,7 @@ def login():
             return redirect(url_for('login'))
 
     return render_template('login.html')
+
 
 @app.route("/logout")
 def logout():
@@ -255,19 +358,6 @@ def home():
         return redirect(url_for('login'))
     return redirect(url_for('landing'))
 
-def run_backup(username, password):
-    if not username or not password:
-        logging.warning("run_backup called with missing credentials. Skipping backup.")
-        return
-
-    logging.info(f"run_backup triggered for user: {username}")
-
-    thread_backup_network_devices = threading.Thread(
-        target=downloadConfig,
-        args=(username, password)
-    )
-    thread_backup_network_devices.start()
-
 @app.route("/landing")
 def landing():
     logging.info("Entered /landing route")
@@ -277,14 +367,6 @@ def landing():
         return redirect(url_for('login'))
 
     logging.info(f"/landing accessed by user: {session['username']}")
-
-    # REMOVE the backup_started check:
-    logging.info(f"Triggering backup for user: {session['username']}")
-    thread = threading.Thread(
-        target=run_backup,
-        args=(session['username'], session['password'])
-    )
-    thread.start()
 
     return render_template('landing.html', username=session.get('username'))
 
