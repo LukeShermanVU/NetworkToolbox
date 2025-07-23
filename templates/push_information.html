@@ -38,13 +38,13 @@
 <div class="networks">
   <h3>Selected Devices:</h3>
   <div id="networks">
-    {% for fw in networks %}
-      <div id="network-{{ fw }}">{{ fw }}
-        <span id="status-{{ fw }}"
-          class="{% if completion_status[fw] == '⌛' %}hourglass-animated{% endif %}">
-          {{ completion_status[fw] }}
+    {% for net in networks %}
+      <div id="network-{{ net }}">{{ net }}
+        <span id="status-{{ net }}"
+          class="{% if completion_status[net] == '⌛' %}hourglass-animated{% endif %}">
+          {{ completion_status[net] }}
         </span>
-        <span id="progress-{{ fw }}"></span>
+        <span id="progress-{{ net }}"></span>
       </div>
     {% endfor %}
   </div>
