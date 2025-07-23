@@ -36,7 +36,7 @@ def sendLogMail(body):
     message = {
         'raw': base64.urlsafe_b64encode(
             'To: luke.sherman@veteransunited.com\n'
-            f'Subject: Firewall Toolbox Log - {today_date}\n'
+            f'Subject: Network Toolbox Log - {today_date}\n'
             '\n'
             f'Log:\n{body}'.encode("utf-8")).decode("utf-8")
     }

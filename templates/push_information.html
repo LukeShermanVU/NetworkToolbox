@@ -5,16 +5,16 @@
 {% block extra_styles %}
 <style>
     .header { font-size: 24px; font-weight: bold; color: green; }
-    .firewalls, .code { margin-top: 20px; text-align: left; }
-    .firewalls div { display: block; margin: 5px; }
-    .firewalls span {
+    .networks, .code { margin-top: 20px; text-align: left; }
+    .networks div { display: block; margin: 5px; }
+    .networks span {
         font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif;
         font-size: 18px;
         margin-left: 10px;
     }
     .button { display: inline-block; margin-top: 20px; padding: 10px 20px; font-size: 16px; text-decoration: none; color: white; background-color: blue; border-radius: 5px; }
     pre { background: #f4f4f4; padding: 10px; }
-    .firewall-progress { margin-top: 10px; }
+    .network-progress { margin-top: 10px; }
     #messages { margin-top: 20px; }
     .complete { color: darkgreen; text-decoration: line-through; }
     .error { color: red; text-decoration: line-through; font-weight: bold; }
@@ -35,11 +35,11 @@
     <a href="{{ url_for('push_log') }}" target="_blank" class="button">View Logs</a>
 </div>
 
-<div class="firewalls">
-  <h3>Selected Firewalls:</h3>
-  <div id="firewalls">
-    {% for fw in firewalls %}
-      <div id="firewall-{{ fw }}">{{ fw }}
+<div class="networks">
+  <h3>Selected Devices:</h3>
+  <div id="networks">
+    {% for fw in networks %}
+      <div id="network-{{ fw }}">{{ fw }}
         <span id="status-{{ fw }}"
           class="{% if completion_status[fw] == '⌛' %}hourglass-animated{% endif %}">
           {{ completion_status[fw] }}
@@ -129,11 +129,11 @@
 
   socket.on('update_progress', function(data) {
     console.log('Update progress event received:', data);
-    var firewall = data.firewall;
+    var network = data.network;
     var progress = data.progress;
-    var progressSpan = document.getElementById('progress-' + firewall);
-    var firewallDiv = document.getElementById('firewall-' + firewall);
-    var statusSpan = document.getElementById('status-' + firewall);
+    var progressSpan = document.getElementById('progress-' + network);
+    var networkDiv = document.getElementById('network-' + network);
+    var statusSpan = document.getElementById('status-' + network);
 
     if (statusSpan) {
       statusSpan.classList.remove('hourglass-animated');
@@ -142,21 +142,21 @@
     if (progressSpan) {
       if (progress.includes('ERROR')) {
         progressSpan.textContent = 'ERROR';
-        firewallDiv.classList.add('error');
+        networkDiv.classList.add('error');
         statusSpan.textContent = '';
       } else if (progress == -1) {
         progressSpan.textContent = 'OTHER USER LOGGED IN';
-        firewallDiv.classList.add('other-user');
+        networkDiv.classList.add('other-user');
         statusSpan.textContent = '';
       } else {
         progressSpan.textContent = progress + "%";
 
         if (progress == 100) {
-          firewallDiv.classList.add('complete');
+          networkDiv.classList.add('complete');
           statusSpan.classList.remove('hourglass-animated');
           statusSpan.textContent = '✓';
         } else {
-          firewallDiv.classList.remove('complete');
+          networkDiv.classList.remove('complete');
           statusSpan.textContent = "⌛";
           statusSpan.classList.add('hourglass-animated');
           startHourglassAnimation();

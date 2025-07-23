@@ -6,19 +6,19 @@ from datetime import datetime, timedelta
 import ast
 
 def warningLog():
-    firewall_list = "resources/all_firewalls_list.txt"
+    network_list = "resources/all_networks_list.txt"
     warnings_log = "resources/logs/warnings.txt"
-    warnings_unreachable_firewalls_title = "Unreachable Firewall(s):\n"
+    warnings_unreachable_networks_title = "Unreachable network(s):\n"
     warnings_group_update_title = f"Outdated Group(s) [{str(datetime.now().replace(microsecond=0))}]:\n"
 
-    def load_firewalls(filename):
+    def load_networks(filename):
         with open(filename, 'r') as file:
             file_content = file.read()
-            firewalls = ast.literal_eval(file_content)
-            print(f"Loaded firewall configurations: {len(firewalls)} entries found.")
-        return firewalls
+            networks = ast.literal_eval(file_content)
+            print(f"Loaded network configurations: {len(networks)} entries found.")
+        return networks
 
-    firewalls = load_firewalls(firewall_list)
+    networks = load_networks(network_list)
 
     def ping_device(ip, hostname):
         try:
@@ -31,19 +31,19 @@ def warningLog():
             return hostname
         return None
 
-    def check_firewalls():
-        unreachable_firewalls = ""
-        print("Starting firewall reachability check...")
+    def check_networks():
+        unreachable_networks = ""
+        print("Starting network reachability check...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-            future_to_hostname = {executor.submit(ping_device, ip, hostname): hostname for hostname, ip in firewalls}
+            future_to_hostname = {executor.submit(ping_device, ip, hostname): hostname for hostname, ip in networks}
             for future in concurrent.futures.as_completed(future_to_hostname):
                 result = future.result()
                 if result is not None:
-                    unreachable_firewalls += result + "\n"
-        print("Firewall reachability check completed.")
-        return unreachable_firewalls
+                    unreachable_networks += result + "\n"
+        print("network reachability check completed.")
+        return unreachable_networks
 
-    unreachable_firewalls = check_firewalls()
+    unreachable_networks = check_networks()
 
     def check_modifications_in_folders(folders):
         unmodified_folders = []
@@ -79,17 +79,17 @@ def warningLog():
         "resources/groupUpdates/azure/config",
         "resources/groupUpdates/grafana/ASA",
         "resources/groupUpdates/spamhaus/ASA",
-        "resources/groupUpdates/firewall_details",
+        "resources/groupUpdates/network_details",
         "resources/groupUpdates/tenable/ASA"
     ]
     unmodified_dirs = check_modifications_in_folders(directories_to_check)
 
     try:
         with open(warnings_log, 'w') as log_file:
-            if unreachable_firewalls:
-                print("Writing unreachable firewalls to log...")
-                log_file.write(warnings_unreachable_firewalls_title)
-                log_file.write(unreachable_firewalls + "\n")
+            if unreachable_networks:
+                print("Writing unreachable networks to log...")
+                log_file.write(warnings_unreachable_networks_title)
+                log_file.write(unreachable_networks + "\n")
             if unmodified_dirs:
                 print("Writing unmodified directories to log...")
                 log_file.write(warnings_group_update_title)
