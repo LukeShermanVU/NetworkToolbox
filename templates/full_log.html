@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Full Log - Network Toolbox{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .container {
+        margin: 50px;
+    }
+    .header {
+        font-size: 24px;
+        font-weight: bold;
+        text-align: center;
+    }
+    .log-content {
+        white-space: pre-wrap;
+        background-color: #f4f4f4;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: left;
+        font-family: monospace;
+        line-height: 1.4;
+    }
+    .button {
+        display: inline-block;
+        margin-top: 20px;
+        padding: 10px 20px;
+        font-size: 16px;
+        text-decoration: none;
+        color: white;
+        background-color: #007bff;
+        border-radius: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="header">Full Log</div>
+    <div class="log-content">
+        {{ log_content.lstrip() }}
+    </div>    
+    <a href="{{ url_for('push_log') }}" class="button">Back to Filtered View</a>
+</div>
+{% endblock %}

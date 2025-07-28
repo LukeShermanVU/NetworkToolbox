@@ -130,13 +130,14 @@ def push_information():
     push_info = session['push_info']
     return render_template(
         'push_information.html',
-        network_devices=push_info['network_devices'],
+        networks=push_info['network_devices'],
         code=push_info['code'],
         ignore_option=push_info['ignore_option'],
         write_mem=push_info['write_mem'],
         unique_id=push_info['unique_id'],
         completion_status={net: "⌛" for net in push_info['network_devices']}
     )
+
 
 import re
 @app.route("/push_log")
@@ -169,6 +170,48 @@ def push_log():
 
     except Exception as e:
         return render_template('push_log.html', error=f"Error reading log: {str(e)}")
+
+@app.route('/full_log')
+def full_log():
+    log_file_path = 'resources/logs/push_log.txt'
+    
+    try:
+        with open(log_file_path, 'r') as log_file:
+            lines = log_file.readlines()
+            lines = lines[::-1]  # Reverse order: latest first
+            log_content = ''.join(lines).lstrip()
+    except FileNotFoundError:
+        log_content = "No logs found."
+    except Exception as e:
+        log_content = f"Error reading log file: {str(e)}"
+    
+    return render_template('full_log.html', log_content=log_content)
+
+@app.route('/verbose_log')
+def verbose_log():
+    verbose_log_path = 'functions/management/verbose_log.txt'
+    config_path = 'resources/TFTP/configToUpload/config.txt'
+    
+    # Read verbose log
+    try:
+        with open(verbose_log_path, 'r') as f:
+            log_content = f.read()
+    except FileNotFoundError:
+        log_content = "Verbose log not found."
+    except Exception as e:
+        log_content = f"Error reading verbose log: {str(e)}"
+    
+    # Read config.txt and append to log_content
+    try:
+        with open(config_path, 'r') as config_file:
+            config_content = config_file.read()
+        log_content += f"\n\n--- CONFIG FILE CONTENTS ---\n{config_content}\n--- END CONFIG FILE ---\n"
+    except FileNotFoundError:
+        log_content += "\n\n--- CONFIG FILE CONTENTS ---\nFile not found.\n--- END CONFIG FILE ---"
+    except Exception as e:
+        log_content += f"\n\n--- CONFIG FILE CONTENTS ---\nError reading config file: {str(e)}\n--- END CONFIG FILE ---"
+
+    return render_template('verbose_log.html', log_content=log_content)
 
 def load_network_devices(filename):
     with open(filename, 'r') as file:

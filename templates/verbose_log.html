@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Verbose Log - Firewall Toolbox{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .container {
+        margin: 50px;
+    }
+    .header {
+        font-size: 24px;
+        font-weight: bold;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    .log-content {
+        white-space: pre-wrap;
+        background-color: #f4f4f4;
+        padding: 20px;
+        border-radius: 8px;
+        font-family: monospace;
+        max-height: 80vh;
+        overflow-y: auto;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="header">Verbose Log</div>
+    <div class="log-content">{{ log_content }}</div>
+</div>
+{% endblock %}
