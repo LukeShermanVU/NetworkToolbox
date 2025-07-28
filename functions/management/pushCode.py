@@ -7,10 +7,12 @@ import socket
 import os
 from datetime import datetime
 from functions.monitoring.log.informationalLog import log
+import logging
+for handler in logging.root.handlers[:]:
+    logging.root.removeHandler(handler)
 
-# Set up logging
 logging.basicConfig(
-    filename='functions/management/push_log.txt',
+    filename='resources/logs/push_log.txt',
     level=logging.DEBUG,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
@@ -21,7 +23,7 @@ def push_code_prompts(networks_to_push, username, password, ignore_option, write
     print(f"Pushing the code - Ignore Option: {ignore_option} | Write Mem Option: {write_mem}")
 
     def push_code(username, password, network_id):
-        verbose_log_path = 'functions/management/verbose_log.txt'
+        verbose_log_path = 'resources/logs/verbose_log.txt'
 
         # Clean up the verbose log if it's older than 1 minute
         if os.path.exists(verbose_log_path):
@@ -172,14 +174,14 @@ def push_code_prompts(networks_to_push, username, password, ignore_option, write
         while not ssh_shell.recv_ready():
             time.sleep(wait_time)
         output = ssh_shell.recv(512).decode('utf-8')
-        with open('functions/management/verbose_log.txt', 'a') as verbose_log:
+        with open('resources/logs/verbose_log.txt', 'a') as verbose_log:
             verbose_log.write(f"[{datetime.now()}] [{network_id}] OUTPUT:\n{output}\n")
         timeout_tracker = 0
         while check_for and check_for not in output:
             time.sleep(.1)
             chunk = ssh_shell.recv(512).decode('utf-8')
             output += chunk
-            with open('functions/management/verbose_log.txt', 'a') as verbose_log:
+            with open('resources/logs/verbose_log.txt', 'a') as verbose_log:
                 verbose_log.write(f"[{datetime.now()}] [{network_id}] OUTPUT:\n{chunk}\n")
             progress_data[network_id]['current_line'] = output
             with open("resources/tftp/configToUpload/config.txt", 'r') as file:

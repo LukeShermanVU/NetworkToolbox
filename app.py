@@ -142,7 +142,7 @@ def push_information():
 import re
 @app.route("/push_log")
 def push_log():
-    log_path = 'functions/management/push_log.txt'
+    log_path = 'resources/logs/push_log.txt'
     if not os.path.exists(log_path):
         return render_template('push_log.html', error="Log file not found.")
 
@@ -173,7 +173,7 @@ def push_log():
 
 @app.route('/full_log')
 def full_log():
-    log_file_path = 'resources/logs/push_log.txt'
+    log_file_path = 'resources/logs/verbose_log.txt'
     
     try:
         with open(log_file_path, 'r') as log_file:
@@ -189,7 +189,7 @@ def full_log():
 
 @app.route('/verbose_log')
 def verbose_log():
-    verbose_log_path = 'functions/management/verbose_log.txt'
+    verbose_log_path = 'resources/logs/verbose_log.txt'
     config_path = 'resources/TFTP/configToUpload/config.txt'
     
     # Read verbose log
