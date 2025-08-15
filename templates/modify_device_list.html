@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Edit Device List</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background:#0b1116; color:#e2e8f0;}
+    header { padding: 16px 24px; border-bottom: 1px solid #22303c; display:flex; align-items:center; justify-content:space-between;}
+    .path { font-size: 12px; color:#94a3b8; }
+    .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+    .card { background:#0f1720; border:1px solid #22303c; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.25); overflow:hidden; }
+    .card-header { padding: 12px 16px; border-bottom:1px solid #22303c; display:flex; gap:12px; align-items:center; }
+    .btn { appearance: none; border:1px solid #334155; background:#111827; color:#e2e8f0; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600; }
+    .btn:hover { filter: brightness(1.1); }
+    .btn.primary { background:#1e293b; border-color:#334155; }
+    .btn.danger { background:#2b1a1a; border-color:#5b2b2b; }
+    textarea { width: 100%; min-height: 70vh; padding:16px; border:none; outline:none; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 14px; line-height: 1.4; background:#0b1116; color:#e2e8f0;}
+    .flash { padding:12px 16px; border-radius:10px; margin: 0 0 16px 0;}
+    .flash.success { background:#0f2a1b; border:1px solid #1d3e2a; color:#c8f7d0;}
+    .flash.error { background:#2a0f0f; border:1px solid #3e1d1d; color:#f7c8c8;}
+    .footer { font-size:12px; color:#94a3b8; padding: 8px 16px 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0;font-size:18px;">Edit Network Devices</h1>
+      <div class="path">{{ file_path }}</div>
+    </div>
+    <nav>
+      <a class="btn" href="{{ url_for('push_code') }}">← Back</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form id="editorForm" class="card" method="POST" action="{{ url_for('modify_device_list') }}">
+      <div class="card-header">
+        <button class="btn primary" type="submit">Save (Ctrl/Cmd+S)</button>
+        <button class="btn" type="button" id="formatBtn" title="Pretty-print tuples and list">Format</button>
+        <button class="btn danger" type="button" id="revertBtn" title="Revert to last loaded content">Revert</button>
+        <div class="footer" style="margin-left:auto;">Edits will be validated before saving.</div>
+      </div>
+      <textarea id="content" name="content" spellcheck="false">{{ content|e }}</textarea>
+    </form>
+    <div class="footer">Expected format: a Python list of 2-tuples, e.g. <code>[("host","10.0.0.1"), ...]</code></div>
+  </div>
+
+  <script>
+    const textarea = document.getElementById('content');
+    const form = document.getElementById('editorForm');
+
+    // Clean empty/whitespace-only lines on load and set "original" after cleaning
+    (function cleanOnLoad() {
+      const cleaned = textarea.value.split(/\r?\n/).filter(l => l.trim() !== '').join('\n');
+      if (cleaned !== textarea.value) textarea.value = cleaned;
+    })();
+
+    let original = textarea.value;
+
+    // Warn on unload if unsaved changes
+    let dirty = false;
+    const updateDirty = () => { dirty = (textarea.value !== original); };
+    textarea.addEventListener('input', updateDirty);
+
+    window.addEventListener('beforeunload', (e) => {
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    // Prevent warning when form is actually submitted
+    form.addEventListener('submit', () => { dirty = false; });
+
+    // Ctrl/Cmd+S submits the form without warning
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        dirty = false; // suppress beforeunload
+        form.submit();
+      }
+    });
+
+    // Revert to last loaded
+    document.getElementById('revertBtn').addEventListener('click', () => {
+      if (!dirty || confirm('Discard unsaved changes and revert?')) {
+        textarea.value = original;
+        dirty = false;
+      }
+    });
+
+    // Lightweight formatter: keeps your structure, adds consistent spacing/newlines.
+    document.getElementById('formatBtn').addEventListener('click', () => {
+      try {
+        const text = textarea.value.trim();
+        if (!text.startsWith('[') || !text.endsWith(']')) return;
+        const inner = text.slice(1, -1);
+        const parts = inner.split('),').map(p => p.trim()).filter(Boolean);
+        const cleaned = parts.map((p, i) => {
+          let item = p;
+          if (!item.endsWith(')')) item += ')';
+          if (i < parts.length - 1) item += ',';
+          return '    ' + item;
+        }).join('\n');
+        textarea.value = '[\n' + cleaned + '\n]\n';
+        updateDirty();
+      } catch (e) {
+        console.warn('Format failed:', e);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -98,14 +98,6 @@ def push_code_prompts(networks_to_push, username, password, ignore_option, write
             logging.debug(f"Sent enable command for {hostname}")
             write_verbose(network_id, "Enable command sent")
 
-            print(f"Sending enable password to {network_id}...")
-            update_progress(network_id, "02")
-            ssh_shell.send(password + '\n')
-            time.sleep(0.5)
-            wait_for_prompt(ssh_shell, network_id)
-            logging.debug(f"Sent enable password for {hostname}")
-            write_verbose(network_id, "Enable password sent")
-
             if not ignore_option:
                 print(f"Checking SSH sessions on {network_id}...")
                 update_progress(network_id, "03")

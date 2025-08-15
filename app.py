@@ -11,6 +11,9 @@ from functions.monitoring.downloadConfig import downloadConfig
 from functions.monitoring.searchConfig import search_net_obj
 import socket
 from collections import defaultdict
+import tempfile
+import shutil
+import ipaddress
 
 
 # Set up logging
@@ -67,6 +70,117 @@ def ssh_authenticate(username, password):
             continue
 
     return False
+
+NETWORK_DEVICES_PATH = os.path.join('resources', 'network_devices.txt')
+BACKUP_DIR = os.path.join('resources', 'backups')
+
+def validate_network_devices_literal(text):
+    """
+    Parse the text with ast.literal_eval and perform basic validation:
+      - top-level is a list
+      - each item is a 2-tuple of strings (hostname, ip)
+      - IP looks like IPv4 (using ipaddress for strictness)
+    Returns the parsed list on success; raises ValueError on issues.
+    """
+    try:
+        parsed = ast.literal_eval(text)
+    except Exception as e:
+        raise ValueError(f"Syntax error: {e}")
+
+    if not isinstance(parsed, list):
+        raise ValueError("Top-level object must be a list.")
+
+    for idx, item in enumerate(parsed):
+        if not (isinstance(item, tuple) and len(item) == 2):
+            raise ValueError(f"Item #{idx+1} is not a 2-tuple: {item!r}")
+        host, ip = item
+        if not (isinstance(host, str) and isinstance(ip, str)):
+            raise ValueError(f"Item #{idx+1} elements must be strings: {item!r}")
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError:
+            raise ValueError(f"Item #{idx+1} has invalid IP address: {ip!r}")
+
+    return parsed
+
+def atomic_write(path, data, mode=0o644):
+    """Write data to a temp file then atomically replace target."""
+    directory = os.path.dirname(path) or "."
+    with tempfile.NamedTemporaryFile('w', dir=directory, delete=False) as tf:
+        temp_name = tf.name
+        tf.write(data)
+    os.chmod(temp_name, mode)
+    os.replace(temp_name, path)
+
+def backup_file(src_path, backup_dir):
+    os.makedirs(backup_dir, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    base = os.path.basename(src_path)
+    dst = os.path.join(backup_dir, f"{os.path.splitext(base)[0]}_{ts}.txt")
+    shutil.copy2(src_path, dst)
+    return dst
+
+def reload_network_devices_global():
+    global network_devices
+    try:
+        network_devices = load_network_devices(NETWORK_DEVICES_PATH)
+        logging.info("network_devices reloaded successfully.")
+    except Exception as e:
+        logging.error(f"Failed to reload network_devices: {e}", exc_info=True)
+
+@app.route("/devices/edit", methods=["GET", "POST"])
+def modify_device_list():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    if request.method == "POST":
+        new_text = request.form.get("content", "")
+
+        try:
+            # Validate syntax and structure
+            validate_network_devices_literal(new_text)
+
+            # Backup current file (if it exists)
+            if os.path.exists(NETWORK_DEVICES_PATH):
+                backup_path = backup_file(NETWORK_DEVICES_PATH, BACKUP_DIR)
+                logging.info(f"Backed up network_devices to {backup_path}")
+
+            # Atomic write
+            os.makedirs(os.path.dirname(NETWORK_DEVICES_PATH), exist_ok=True)
+            atomic_write(NETWORK_DEVICES_PATH, new_text)
+
+            # Reload global for immediate effect
+            reload_network_devices_global()
+
+            flash("Device list saved successfully.", "success")
+            return redirect(url_for("modify_device_list"))
+        except ValueError as ve:
+            logging.warning(f"Validation failed for devices edit: {ve}")
+            flash(str(ve), "error")
+        except Exception as e:
+            logging.error(f"Failed to save devices file: {e}", exc_info=True)
+            flash(f"Failed to save file: {str(e)}", "error")
+
+        # On errors, fall-through to re-render with posted content
+        content_to_show = new_text
+    else:
+        # GET: read current file, remove blank lines before showing
+        try:
+            with open(NETWORK_DEVICES_PATH, 'r') as f:
+                lines = f.readlines()
+            # Remove empty/whitespace-only lines
+            lines = [line for line in lines if line.strip()]
+            content_to_show = "".join(lines)
+        except FileNotFoundError:
+            content_to_show = "[]"
+        except Exception as e:
+            logging.error(f"Failed to read devices file: {e}", exc_info=True)
+            content_to_show = "[]"
+            flash(f"Error reading file: {str(e)}", "error")
+
+    return render_template("modify_device_list.html",
+                           content=content_to_show,
+                           file_path=NETWORK_DEVICES_PATH)
 
 @app.route("/push_code", methods=["GET", "POST"])
 def push_code():

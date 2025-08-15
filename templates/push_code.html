@@ -39,12 +39,30 @@
         margin-bottom: 5px;
         cursor: pointer;
     }
-    </style>
-    
+
+    /* Edit Device List button */
+    .edit-devices-btn {
+        display: inline-block;
+        margin: 10px 0 20px 0;
+        padding: 8px 14px;
+        background-color: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+    }
+    .edit-devices-btn:hover {
+        filter: brightness(1.1);
+    }
+</style>
 {% endblock %}
 
 {% block content %}
 <div class="header">Groups:</div>
+
+<!-- Edit Device List Button -->
+<a href="{{ url_for('modify_device_list') }}" class="edit-devices-btn">✏️ Edit Device List</a>
 
 <!-- Layout -->
 <div style="display: flex;">
@@ -192,6 +210,5 @@ $(document).ready(function(){
     });
 });
 </script>
-
 
 {% endblock %}
