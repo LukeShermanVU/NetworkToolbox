@@ -23,7 +23,11 @@ def search_net_obj(pattern):
 
         try:
             with open(file_path, 'r') as file:
-                output_filename = filename.replace(".txt", "", 1)
+                output_filename = (
+                    filename.replace(".txt", "", 1)
+                            .replace("_running_config", "")
+                            .replace("-running-config", "")
+                )
                 lines = file.readlines()
 
                 for i, line in enumerate(lines):

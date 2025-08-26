@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+ {% extends "base.html" %}
 
 {% block title %}Push Information{% endblock %}
 
@@ -32,7 +32,7 @@
 {% block content %}
 <div class="header">Code Push In Progress!</div>
 <div id="countdown">
-    <a href="{{ url_for('push_log') }}" target="_blank" class="button">View Logs</a>
+    <a href="{{ url_for('verbose_log') }}" target="_blank" class="button">View Logs</a>
 </div>
 
 <div class="networks">
@@ -75,20 +75,24 @@
 
   const refreshKey = `refreshCount_${uniquePushId}`;
   let refreshCount = parseInt(localStorage.getItem(refreshKey)) || 0;
+  console.debug("[push_information] uniquePushId:", uniquePushId, "existing refreshCount:", refreshCount);
 
   if (refreshCount < maxRefreshes) {
     refreshCount++;
     localStorage.setItem(refreshKey, refreshCount);
+    console.debug("[push_information] scheduling reload in ms:", refreshInterval, "new refreshCount:", refreshCount);
     setTimeout(() => {
       location.reload();
     }, refreshInterval);
   } else {
+    console.debug("[push_information] max refreshes reached; clearing key", refreshKey);
     localStorage.removeItem(refreshKey);
   }
 
   // Optional cleanup: clear old refresh counts for other pushes
   for (let key in localStorage) {
     if (key.startsWith('refreshCount_') && key !== refreshKey) {
+      console.debug("[push_information] cleaning old key:", key);
       localStorage.removeItem(key);
     }
   }
@@ -107,6 +111,7 @@
         dots = (dots + 1) % 4;
       }, 500);
     });
+    console.debug("[push_information] hourglass animation started for", elements.length, "elements");
   }
 
   document.addEventListener("DOMContentLoaded", startHourglassAnimation);
@@ -127,6 +132,14 @@
       console.log('Successfully connected to the server');
   });
 
+  socket.on('connect_error', (err) => {
+      console.warn('Socket connect_error:', err && err.message);
+  });
+
+  socket.on('reconnect_attempt', (n) => {
+      console.debug('Socket reconnect_attempt:', n);
+  });
+
   socket.on('update_progress', function(data) {
     console.log('Update progress event received:', data);
     var network = data.network;
@@ -140,26 +153,34 @@
     }
 
     if (progressSpan) {
-      if (progress.includes('ERROR')) {
+      if (typeof progress === 'string' && progress.includes('ERROR')) {
         progressSpan.textContent = 'ERROR';
         networkDiv.classList.add('error');
-        statusSpan.textContent = '';
+        if (statusSpan) statusSpan.textContent = '';
+        console.error('[push_information] ERROR for', network, '—', progress);
       } else if (progress == -1) {
         progressSpan.textContent = 'OTHER USER LOGGED IN';
         networkDiv.classList.add('other-user');
-        statusSpan.textContent = '';
+        if (statusSpan) statusSpan.textContent = '';
+        console.warn('[push_information] OTHER USER for', network);
       } else {
         progressSpan.textContent = progress + "%";
+        console.debug('[push_information] progress for', network, '=>', progress + '%');
 
-        if (progress == 100) {
+        if (Number(progress) === 100) {
           networkDiv.classList.add('complete');
-          statusSpan.classList.remove('hourglass-animated');
-          statusSpan.textContent = '✓';
+          if (statusSpan) {
+            statusSpan.classList.remove('hourglass-animated');
+            statusSpan.textContent = '✓';
+          }
+          console.log('[push_information] COMPLETE for', network);
         } else {
           networkDiv.classList.remove('complete');
-          statusSpan.textContent = "⌛";
-          statusSpan.classList.add('hourglass-animated');
-          startHourglassAnimation();
+          if (statusSpan) {
+            statusSpan.textContent = "⌛";
+            statusSpan.classList.add('hourglass-animated');
+            startHourglassAnimation();
+          }
         }
       }
     }

@@ -262,7 +262,8 @@ def push_log():
 
     try:
         with open(log_path, 'r') as f:
-            lines = f.readlines()
+            # strip() removes whitespace/newlines, filter removes blanks
+            lines = [line.strip() for line in f if line.strip()]
 
         grouped_entries = []
         today = datetime.now().date()
@@ -279,7 +280,9 @@ def push_log():
                     timestamp = datetime.strptime(timestamp_str, '%Y-%m-%d %H:%M:%S,%f')
                     grouped_entries.append((timestamp, message.strip()))
 
-        # Wrap in another list to satisfy the template logic
+        # Reverse entries (newest first, no blank lines now)
+        grouped_entries = list(reversed(grouped_entries))
+
         return render_template('push_log.html', grouped_entries=[grouped_entries])
 
     except Exception as e:
@@ -287,7 +290,7 @@ def push_log():
 
 @app.route('/full_log')
 def full_log():
-    log_file_path = 'resources/logs/verbose_log.txt'
+    log_file_path = 'resources/logs/informational.txt'
     
     try:
         with open(log_file_path, 'r') as log_file:
@@ -309,7 +312,9 @@ def verbose_log():
     # Read verbose log
     try:
         with open(verbose_log_path, 'r') as f:
-            log_content = f.read()
+            log_lines = f.readlines()
+        # Reverse the order of log lines
+        log_content = ''.join(reversed(log_lines))
     except FileNotFoundError:
         log_content = "Verbose log not found."
     except Exception as e:
@@ -319,11 +324,15 @@ def verbose_log():
     try:
         with open(config_path, 'r') as config_file:
             config_content = config_file.read()
-        log_content += f"\n\n--- CONFIG FILE CONTENTS ---\n{config_content}\n--- END CONFIG FILE ---\n"
+        log_content += (
+            f"\n\n--- CONFIG FILE CONTENTS ---\n{config_content}\n--- END CONFIG FILE ---\n"
+        )
     except FileNotFoundError:
         log_content += "\n\n--- CONFIG FILE CONTENTS ---\nFile not found.\n--- END CONFIG FILE ---"
     except Exception as e:
-        log_content += f"\n\n--- CONFIG FILE CONTENTS ---\nError reading config file: {str(e)}\n--- END CONFIG FILE ---"
+        log_content += (
+            f"\n\n--- CONFIG FILE CONTENTS ---\nError reading config file: {str(e)}\n--- END CONFIG FILE ---"
+        )
 
     return render_template('verbose_log.html', log_content=log_content)
 

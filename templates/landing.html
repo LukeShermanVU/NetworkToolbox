@@ -4,7 +4,7 @@
 
 {% block content %}
     {% if 'username' in session %}
-        <div class="header">Welcome, {{ session['username'].replace('_', ' ') }}!</div>
+        <div class="header">Welcome, {{ session['username'].replace('_', ' ').replace('^', ' ') }}!</div>
     <div class="nav">
         {% else %}
           <a href="{{ url_for('login') }}">Login</a>

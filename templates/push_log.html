@@ -13,7 +13,7 @@
         text-align: center;
     }
     .log-content {
-        white-space: pre-wrap;
+        white-space: pre-wrap; /* preserve multi-line messages */
         background-color: #f4f4f4;
         padding: 20px;
         border-radius: 8px;
@@ -21,17 +21,18 @@
         font-family: monospace;
     }
     .log-entry {
-    margin: 0;
-    padding: 0;
-    line-height: 1.1;
+        margin: 0;
+        padding: 0;
+        line-height: 1.1;
+        display: block; /* ensure each entry is its own line */
     }
     .bold-group .log-entry {
         font-weight: bold;
     }
     .log-group {
-    margin-bottom: 6px;
-    padding-bottom: 4px;
-    border-bottom: 1px solid #ccc;
+        margin-bottom: 6px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #ccc;
     }
     .button {
         display: inline-block;
@@ -56,16 +57,12 @@
         <div class="log-content">
             {% if grouped_entries %}
             <div class="log-group bold-group">
-                {% for entry in grouped_entries[0] %}
-                    <div class="log-entry">
-                        {{ entry[0].strftime('%Y-%m-%d %H:%M:%S.%f') }} - {{ entry[1] }}
-                    </div>
-                {% endfor %}
+                {%- for entry in grouped_entries[0] -%}
+                    <div class="log-entry">{{ entry[0].strftime('%Y-%m-%d %H:%M:%S.%f') }} - {{ entry[1] }}</div>
+                {%- endfor -%}
             </div>
-        {% endif %}        
+            {% endif %}
         </div>
-        <a href="{{ url_for('full_log') }}" class="button">Read Full Log</a>
-        <a href="{{ url_for('verbose_log') }}" class="button" style="margin-left: 10px;">Verbose Log</a>        
     {% else %}
         <p>No log entries for today.</p>
     {% endif %}

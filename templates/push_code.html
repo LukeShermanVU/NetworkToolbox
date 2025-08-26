@@ -12,7 +12,7 @@
         text-align: left;
     }
     #groupList {
-        max-height: 300px; /* ~15 entries depending on font size */
+        max-height: 300px;
         overflow-y: auto;
         overflow-x: hidden;
         padding: 5px;
@@ -20,40 +20,79 @@
         border-radius: 4px;
         background-color: white;
     }
-    
-    /* Style scrollbar (optional, looks cleaner) */
-    #groupList::-webkit-scrollbar {
-        width: 8px;
-    }
-    
-    #groupList::-webkit-scrollbar-thumb {
-        background-color: #ccc;
-        border-radius: 4px;
-    }
-    
-    #groupList::-webkit-scrollbar-thumb:hover {
-        background-color: #999;
-    }
-    
-    #groupList div {
-        margin-bottom: 5px;
-        cursor: pointer;
-    }
+    #groupList::-webkit-scrollbar { width: 8px; }
+    #groupList::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 4px; }
+    #groupList::-webkit-scrollbar-thumb:hover { background-color: #999; }
+    #groupList div { margin-bottom: 5px; cursor: pointer; }
 
-    /* Edit Device List button */
-    .edit-devices-btn {
+    /* unified button style for all primary actions */
+    .btn-unified {
         display: inline-block;
-        margin: 10px 0 20px 0;
         padding: 8px 14px;
-        background-color: #1e293b;
+        background-color: #1e293b;   /* navy */
         border: 1px solid #334155;
         border-radius: 6px;
         color: #fff;
         text-decoration: none;
         font-weight: 600;
+        cursor: pointer;
     }
-    .edit-devices-btn:hover {
-        filter: brightness(1.1);
+    .btn-unified:hover { filter: brightness(1.1); }
+
+    .by-string {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin: 8px 0 0 0;
+        flex-wrap: wrap;
+    }
+    .by-string textarea {
+        flex: 1 1 320px;
+        padding: 8px;
+        min-height: 72px;
+        max-width: 100%;
+        resize: both;
+        box-sizing: border-box;
+    }
+    .by-string .status { font-size: 0.95rem; color: #334155; }
+
+    .select-all-box {
+        width: 28px; height: 28px;
+        margin-left: 8px; padding: 0;
+        appearance: none;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background-color: #ffffff;
+        cursor: pointer;
+    }
+    .select-all-box:focus { outline: 2px solid #0ea5e9; outline-offset: 1px; }
+
+    details.accordion {
+        margin: 14px 0 22px 0;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+    }
+    details.accordion[open] { box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+    details.accordion > summary {
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+        padding: 10px 12px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    details.accordion > summary::marker { display: none; }
+    details.accordion > summary .chev {
+        transition: transform .2s ease;
+        font-size: 0.9rem;
+    }
+    details.accordion[open] > summary .chev { transform: rotate(90deg); }
+    .accordion-body {
+        padding: 10px 12px 14px 12px;
+        border-top: 1px solid #e2e8f0;
     }
 </style>
 {% endblock %}
@@ -61,13 +100,9 @@
 {% block content %}
 <div class="header">Groups:</div>
 
-<!-- Edit Device List Button -->
-<a href="{{ url_for('modify_device_list') }}" class="edit-devices-btn">✏️ Edit Device List</a>
+<a href="{{ url_for('modify_device_list') }}" class="btn-unified">✏️ Edit Device List</a>
 
-<!-- Layout -->
 <div style="display: flex;">
-    
-    <!-- Left: Group List -->
     <div style="width: 20%; padding-right: 20px; text-align: left;">
         <div id="groupList">
             {% for prefix in grouped_devices.keys() %}
@@ -76,18 +111,27 @@
         </div>
     </div>
 
-    <!-- Right: Search + Results/Devices -->
     <div style="width: 80%;">
-        <!-- Search Bar -->
-        <input type="text" id="deviceSearch" placeholder="Search for devices..." onkeyup="searchDevices()" style="width: 80%; padding: 8px; margin-bottom: 20px; text-align: left">
-        
-        <!-- Results -->
-        <div id="searchResults" style="margin-bottom: 30px;"></div>
+        <input type="text" id="deviceSearch" placeholder="Search for devices..." onkeyup="searchDevices()" style="width: 80%; padding: 8px; margin-bottom: 10px; text-align: left">
 
-        <!-- Devices in Selected Group -->
+        <!-- Dropdown under search box -->
+        <details class="accordion" id="selectByConfigAccordion">
+          <summary>
+            <span class="chev">▶</span>
+            Select devices by matched config
+          </summary>
+          <div class="accordion-body">
+            <div class="by-string">
+              <textarea id="configString" placeholder="Type one or more strings/regex patterns to find in running configs (e.g., obj-my-dmz). You can enter multiple lines." aria-label="Config search patterns"></textarea>
+              <button type="button" id="selectByStringBtn" class="btn-unified" onclick="selectDevicesByConfigString()">Select devices with matching config</button>
+              <span class="status" id="selectByStringStatus"></span>
+            </div>
+          </div>
+        </details>
+
+        <div id="searchResults" style="margin-bottom: 30px;"></div>
         <div id="groupDevices"></div>
     </div>
-
 </div>
 
 {% with messages = get_flashed_messages() %}
@@ -101,38 +145,52 @@
 {% endwith %}
 
 <script>
-
-var selectedDevices = {}; // Key: hostname, Value: [hostname, ip]
+var selectedDevices = {}; 
 var allDevices = {{ grouped_devices | tojson }};
+
+function flattenAllDevices() {
+    const list = [];
+    for (const prefix in allDevices) {
+        for (const [hostname, ip] of allDevices[prefix]) {
+            list.push([hostname, ip]);
+        }
+    }
+    return list;
+}
 
 function renderDeviceForm(devices, title, containerId) {
     let html = `<form method="POST">
     <div style="display: flex; gap: 40px; align-items: flex-start;">
         <div style="flex: 1;">        
-            <h3>Available Devices</h3><ul id="listOne">`;
+            <h3 style="display:flex; align-items:center;">
+              <span>Available Devices</span>
+              <select id="selectAllBox" class="select-all-box" title="Select all available devices"></select>
+            </h3>
+            <ul id="listOne">`;
 
     for (let i = 0; i < devices.length; i++) {
         const hostname = devices[i][0];
         const ip = devices[i][1];
-
         if (!(hostname in selectedDevices)) {
-            html += `
-                <li>
-                    <label for="${hostname}">${hostname} (${ip})</label>
-                    <input type="checkbox" id="${hostname}" name="devices" value="${ip}">
-                </li>`;
+            html += `<li>
+                        <label for="${hostname}">${hostname} (${ip})</label>
+                        <input type="checkbox" id="${hostname}" name="devices" value="${ip}">
+                     </li>`;
         }
     }
 
     html += `</ul></div><div style="flex: 1;">
-        <h3>Selected Devices</h3><ul id="listTwo">`;
+        <h3 style="display:flex; align-items:center;">
+            <span>Selected Devices</span>
+            <select id="deselectAllBox" class="select-all-box" title="Deselect all devices"></select>
+        </h3>
+        <ul id="listTwo">`;
 
     for (const [hostname, ip] of Object.values(selectedDevices)) {
-        html += `
-            <li>
-                <label for="${hostname}">${hostname} (${ip})</label>
-                <input type="checkbox" id="${hostname}" name="devices" value="${ip}" checked>
-            </li>`
+        html += `<li>
+                    <label for="${hostname}">${hostname} (${ip})</label>
+                    <input type="checkbox" id="${hostname}" name="devices" value="${ip}" checked>
+                 </li>`;
     }
 
     html += `</ul></div><div style="flex: 1;">
@@ -147,23 +205,50 @@ function renderDeviceForm(devices, title, containerId) {
 
         <button type="submit" class="button">Push Code</button>
     </div>
-    </form>`
+    </div>
+    </form>`;
 
     document.getElementById(containerId).innerHTML = html;
 
+    // Select All handler
+    const selectAllBox = document.querySelector(`#${containerId} #selectAllBox`);
+    if (selectAllBox) {
+        selectAllBox.addEventListener('mousedown', e => {
+            e.preventDefault();
+            const checkboxes = document.querySelectorAll(`#${containerId} #listOne input[type=checkbox]:not(:checked)`);
+            checkboxes.forEach(cb => {
+                cb.checked = true;
+                cb.dispatchEvent(new Event('click', { bubbles: true }));
+            });
+            selectAllBox.blur();
+        });
+    }
+
+    // Deselect All handler
+    const deselectAllBox = document.querySelector(`#${containerId} #deselectAllBox`);
+    if (deselectAllBox) {
+        deselectAllBox.addEventListener('mousedown', e => {
+            e.preventDefault();
+            const checkboxes = document.querySelectorAll(`#${containerId} #listTwo input[type=checkbox]:checked`);
+            checkboxes.forEach(cb => {
+                cb.checked = false;
+                cb.dispatchEvent(new Event('click', { bubbles: true }));
+            });
+            deselectAllBox.blur();
+        });
+    }
+
     document.querySelector(`#${containerId} form`).addEventListener('submit', function(event) {
         if (Object.keys(selectedDevices).length == 0){
-            alert("Please select at least one device before pushing code.")
-            event.preventDefault(); // Stop form submission
+            alert("Please select at least one device before pushing code.");
+            event.preventDefault();
         }
-    }
-    )
+    });
 }
 
 function showGroup(prefix) {
-    document.getElementById('deviceSearch').value = ""; // Clear search bar
-    document.getElementById('searchResults').innerHTML = ""; // Clear search results
-
+    document.getElementById('deviceSearch').value = ""; 
+    document.getElementById('searchResults').innerHTML = ""; 
     var devices = allDevices[prefix];
     renderDeviceForm(devices, "", 'groupDevices');
 }
@@ -171,35 +256,85 @@ function showGroup(prefix) {
 function searchDevices() {
     var searchInput = document.getElementById('deviceSearch').value.toUpperCase();
     var matches = [];
-
     for (var prefix in allDevices) {
         var devices = allDevices[prefix];
         for (var i = 0; i < devices.length; i++) {
             var hostname = devices[i][0];
             var ip = devices[i][1];
-
             if (hostname.toUpperCase().includes(searchInput)) {
                 matches.push([hostname, ip]);
             }
         }
     }
-
     renderDeviceForm(matches, "", 'searchResults');
-    document.getElementById('groupDevices').innerHTML = ""; // Clear group devices
+    document.getElementById('groupDevices').innerHTML = ""; 
+}
+
+/* --------- Select by server-side config search --------- */
+function parseDeviceNamesFromSearchHTML(html) {
+    const names = [];
+    const re = /<strong>\s*([^:<]+?)\s*:\s*<\/strong>/gim;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+        const name = m[1].trim();
+        if (name && !names.includes(name)) names.push(name);
+    }
+    return names;
+}
+
+function findIpForHostname(hn) {
+    for (const prefix in allDevices) {
+        for (const [hostname, ip] of allDevices[prefix]) {
+            if (hostname === hn) return ip;
+        }
+    }
+    return null;
+}
+
+async function selectDevicesByConfigString() {
+    const status = document.getElementById('selectByStringStatus');
+    const query = document.getElementById('configString').value.trim();
+    status.textContent = "";
+    if (!query) { alert("Please enter a string or regex to search for."); return; }
+
+    try {
+        const fd = new FormData();
+        fd.append('search_query', query);
+        const resp = await fetch('/search', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const html = await resp.text();
+        const deviceNames = parseDeviceNamesFromSearchHTML(html);
+
+        if (deviceNames.length === 0) {
+            status.textContent = "No matches found in any device."; return;
+        }
+        let added = 0, skipped = 0;
+        for (const hn of deviceNames) {
+            const ip = findIpForHostname(hn);
+            if (ip) {
+                if (!selectedDevices[hn]) { selectedDevices[hn] = [hn, ip]; added++; }
+                else { skipped++; }
+            }
+        }
+        const flat = flattenAllDevices();
+        renderDeviceForm(flat, "", 'searchResults');
+        document.getElementById('groupDevices').innerHTML = "";
+        status.textContent = `Selected ${added} device(s)${skipped ? `, ${skipped} already selected` : ""}.`;
+    } catch (e) {
+        console.error(e);
+        status.textContent = "Error searching configs. Please try again.";
+    }
 }
 </script>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function(){
-    renderDeviceForm([], "", 'groupDevices')
+    renderDeviceForm([], "", 'groupDevices');
     $(document).on('click', 'input[type=checkbox][name=devices]', function() {
         var t = $(this);
         var li = t.closest('li');
-        var label = li.find('label').text();
         var hostname = t.attr('id');
         var ip = t.val();
-
         if (t.is(':checked')) {
             selectedDevices[hostname] = [hostname, ip];
             $('#listTwo').append(li);
