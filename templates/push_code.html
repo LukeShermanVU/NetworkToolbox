@@ -25,11 +25,10 @@
     #groupList::-webkit-scrollbar-thumb:hover { background-color: #999; }
     #groupList div { margin-bottom: 5px; cursor: pointer; }
 
-    /* unified button style for all primary actions */
     .btn-unified {
         display: inline-block;
         padding: 8px 14px;
-        background-color: #1e293b;   /* navy */
+        background-color: #1e293b;
         border: 1px solid #334155;
         border-radius: 6px;
         color: #fff;
@@ -38,23 +37,6 @@
         cursor: pointer;
     }
     .btn-unified:hover { filter: brightness(1.1); }
-
-    .by-string {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        margin: 8px 0 0 0;
-        flex-wrap: wrap;
-    }
-    .by-string textarea {
-        flex: 1 1 320px;
-        padding: 8px;
-        min-height: 72px;
-        max-width: 100%;
-        resize: both;
-        box-sizing: border-box;
-    }
-    .by-string .status { font-size: 0.95rem; color: #334155; }
 
     .select-all-box {
         width: 28px; height: 28px;
@@ -94,6 +76,34 @@
         padding: 10px 12px 14px 12px;
         border-top: 1px solid #e2e8f0;
     }
+
+    /* Criteria rows */
+    .criteria-head {
+        display: grid;
+        grid-template-columns: 90px 170px 1fr 40px;
+        gap: 8px;
+        align-items: center;
+        font-size: 0.85rem;
+        color: #475569;
+        margin-bottom: 6px;
+    }
+    .criteria-row {
+        display: grid;
+        grid-template-columns: 90px 170px 1fr 40px;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    .criteria-row .joiner { width: 90px; }
+    .criteria-row .must { width: 170px; }
+    .criteria-row input[type="text"] {
+        min-height: 40px;
+        padding: 8px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .tiny { font-size: 0.85rem; color: #475569; }
+    .muted { opacity: .85; }
 </style>
 {% endblock %}
 
@@ -114,17 +124,31 @@
     <div style="width: 80%;">
         <input type="text" id="deviceSearch" placeholder="Search for devices..." onkeyup="searchDevices()" style="width: 80%; padding: 8px; margin-bottom: 10px; text-align: left">
 
-        <!-- Dropdown under search box -->
+        <!-- Select by config -->
         <details class="accordion" id="selectByConfigAccordion">
           <summary>
             <span class="chev">▶</span>
             Select devices by matched config
           </summary>
           <div class="accordion-body">
-            <div class="by-string">
-              <textarea id="configString" placeholder="Type one or more strings/regex patterns to find in running configs (e.g., obj-my-dmz). You can enter multiple lines." aria-label="Config search patterns"></textarea>
-              <button type="button" id="selectByStringBtn" class="btn-unified" onclick="selectDevicesByConfigString()">Select devices with matching config</button>
-              <span class="status" id="selectByStringStatus"></span>
+            <div class="criteria-head">
+                <div>AND/OR</div>
+                <div>Must / Must not</div>
+                <div>String or regex</div>
+                <div></div>
+            </div>
+            <div id="criteriaContainer"></div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <button type="button" class="btn-unified" onclick="addCriteriaRow()">➕ Add string</button>
+              <button type="button" class="btn-unified" onclick="removeLastCriteriaRow()">➖ Remove last</button>
+              <button type="button" id="selectByCriteriaBtn" class="btn-unified" onclick="selectDevicesByConfigCriteria()">Select devices</button>
+              <span class="tiny" id="selectByStringStatus"></span>
+            </div>
+
+            <div class="tiny muted" style="margin-top:6px;">
+              Each row runs a case-insensitive search against backed-up running configs.  
+              “Must not contain” selects devices that do <em>not</em> match that string/regex. Rows are combined left-to-right using the AND/OR column.
             </div>
           </div>
         </details>
@@ -148,6 +172,7 @@
 var selectedDevices = {}; 
 var allDevices = {{ grouped_devices | tojson }};
 
+/* ---------- Utilities ---------- */
 function flattenAllDevices() {
     const list = [];
     for (const prefix in allDevices) {
@@ -157,7 +182,13 @@ function flattenAllDevices() {
     }
     return list;
 }
-
+function allDeviceHostnamesSet() {
+    const s = new Set();
+    for (const prefix in allDevices) {
+        for (const [hostname, _ip] of allDevices[prefix]) s.add(hostname);
+    }
+    return s;
+}
 function renderDeviceForm(devices, title, containerId) {
     let html = `<form method="POST">
     <div style="display: flex; gap: 40px; align-items: flex-start;">
@@ -169,8 +200,7 @@ function renderDeviceForm(devices, title, containerId) {
             <ul id="listOne">`;
 
     for (let i = 0; i < devices.length; i++) {
-        const hostname = devices[i][0];
-        const ip = devices[i][1];
+        const hostname = devices[i][0], ip = devices[i][1];
         if (!(hostname in selectedDevices)) {
             html += `<li>
                         <label for="${hostname}">${hostname} (${ip})</label>
@@ -210,30 +240,24 @@ function renderDeviceForm(devices, title, containerId) {
 
     document.getElementById(containerId).innerHTML = html;
 
-    // Select All handler
     const selectAllBox = document.querySelector(`#${containerId} #selectAllBox`);
     if (selectAllBox) {
         selectAllBox.addEventListener('mousedown', e => {
             e.preventDefault();
-            const checkboxes = document.querySelectorAll(`#${containerId} #listOne input[type=checkbox]:not(:checked)`);
-            checkboxes.forEach(cb => {
-                cb.checked = true;
-                cb.dispatchEvent(new Event('click', { bubbles: true }));
-            });
+            document
+              .querySelectorAll(`#${containerId} #listOne input[type=checkbox]:not(:checked)`)
+              .forEach(cb => { cb.checked = true; cb.dispatchEvent(new Event('click', { bubbles: true })); });
             selectAllBox.blur();
         });
     }
 
-    // Deselect All handler
     const deselectAllBox = document.querySelector(`#${containerId} #deselectAllBox`);
     if (deselectAllBox) {
         deselectAllBox.addEventListener('mousedown', e => {
             e.preventDefault();
-            const checkboxes = document.querySelectorAll(`#${containerId} #listTwo input[type=checkbox]:checked`);
-            checkboxes.forEach(cb => {
-                cb.checked = false;
-                cb.dispatchEvent(new Event('click', { bubbles: true }));
-            });
+            document
+              .querySelectorAll(`#${containerId} #listTwo input[type=checkbox]:checked`)
+              .forEach(cb => { cb.checked = false; cb.dispatchEvent(new Event('click', { bubbles: true })); });
             deselectAllBox.blur();
         });
     }
@@ -249,28 +273,22 @@ function renderDeviceForm(devices, title, containerId) {
 function showGroup(prefix) {
     document.getElementById('deviceSearch').value = ""; 
     document.getElementById('searchResults').innerHTML = ""; 
-    var devices = allDevices[prefix];
-    renderDeviceForm(devices, "", 'groupDevices');
+    renderDeviceForm(allDevices[prefix], "", 'groupDevices');
 }
 
 function searchDevices() {
-    var searchInput = document.getElementById('deviceSearch').value.toUpperCase();
-    var matches = [];
-    for (var prefix in allDevices) {
-        var devices = allDevices[prefix];
-        for (var i = 0; i < devices.length; i++) {
-            var hostname = devices[i][0];
-            var ip = devices[i][1];
-            if (hostname.toUpperCase().includes(searchInput)) {
-                matches.push([hostname, ip]);
-            }
+    const q = document.getElementById('deviceSearch').value.toUpperCase();
+    const matches = [];
+    for (const prefix in allDevices) {
+        for (const [hostname, ip] of allDevices[prefix]) {
+            if (hostname.toUpperCase().includes(q)) matches.push([hostname, ip]);
         }
     }
     renderDeviceForm(matches, "", 'searchResults');
     document.getElementById('groupDevices').innerHTML = ""; 
 }
 
-/* --------- Select by server-side config search --------- */
+/* --------- Helpers to parse /search HTML --------- */
 function parseDeviceNamesFromSearchHTML(html) {
     const names = [];
     const re = /<strong>\s*([^:<]+?)\s*:\s*<\/strong>/gim;
@@ -281,7 +299,6 @@ function parseDeviceNamesFromSearchHTML(html) {
     }
     return names;
 }
-
 function findIpForHostname(hn) {
     for (const prefix in allDevices) {
         for (const [hostname, ip] of allDevices[prefix]) {
@@ -291,38 +308,124 @@ function findIpForHostname(hn) {
     return null;
 }
 
-async function selectDevicesByConfigString() {
-    const status = document.getElementById('selectByStringStatus');
-    const query = document.getElementById('configString').value.trim();
-    status.textContent = "";
-    if (!query) { alert("Please enter a string or regex to search for."); return; }
+/* --------- NEW: Criteria rows with AND/OR and Must/Must not --------- */
+let criteriaCounter = 0;
 
-    try {
-        const fd = new FormData();
-        fd.append('search_query', query);
-        const resp = await fetch('/search', { method: 'POST', body: fd, credentials: 'same-origin' });
-        const html = await resp.text();
-        const deviceNames = parseDeviceNamesFromSearchHTML(html);
+function criteriaRowTemplate(id, isFirst=false) {
+  // First row's AND/OR is visually disabled (no previous term to join with)
+  return `
+    <div class="criteria-row" data-row-id="${id}">
+      <select class="joiner" ${isFirst ? 'disabled' : ''} title="${isFirst ? 'First row' : 'Join with previous row'}">
+        <option value="and">and</option>
+        <option value="or">or</option>
+      </select>
+      <select class="must" title="Containment">
+        <option value="must">must contain</option>
+        <option value="mustnot">must not contain</option>
+      </select>
+      <input type="text" class="criteria-input" placeholder="Find string or regex (e.g., ip access-list extended VTY_IN)" aria-label="Config search pattern ${id+1}">
+      <button type="button" class="btn-unified" onclick="removeThisCriteriaRow(${id})" title="Remove this row">✖</button>
+    </div>
+  `;
+}
+function addCriteriaRow() {
+  const cont = document.getElementById('criteriaContainer');
+  const id = criteriaCounter++;
+  const rowHTML = criteriaRowTemplate(id, cont.children.length === 0);
+  const temp = document.createElement('div');
+  temp.innerHTML = rowHTML;
+  cont.appendChild(temp.firstElementChild);
+}
+function removeThisCriteriaRow(id) {
+  const cont = document.getElementById('criteriaContainer');
+  const row = cont.querySelector(`.criteria-row[data-row-id="${id}"]`);
+  if (row) cont.removeChild(row);
+  // Ensure first remaining row's joiner is disabled
+  const rows = cont.querySelectorAll('.criteria-row');
+  rows.forEach((r,i) => r.querySelector('.joiner').disabled = (i===0));
+}
+function removeLastCriteriaRow() {
+  const cont = document.getElementById('criteriaContainer');
+  if (cont.lastElementChild) cont.removeChild(cont.lastElementChild);
+  const first = cont.querySelector('.criteria-row .joiner');
+  if (first) first.disabled = true;
+}
 
-        if (deviceNames.length === 0) {
-            status.textContent = "No matches found in any device."; return;
+function collectCriteria() {
+  const rows = Array.from(document.querySelectorAll('#criteriaContainer .criteria-row'));
+  return rows.map((r,i) => ({
+    joiner: r.querySelector('.joiner').value,          // and/or (first row ignored)
+    must: r.querySelector('.must').value,              // must / mustnot
+    pattern: r.querySelector('.criteria-input').value.trim(),
+    isFirst: i === 0
+  })).filter(r => r.pattern.length > 0);
+}
+
+async function fetchMatchesForPattern(pattern) {
+  const fd = new FormData();
+  fd.append('search_query', pattern);
+  const resp = await fetch('/search', { method: 'POST', body: fd, credentials: 'same-origin' });
+  const html = await resp.text();
+  return new Set(parseDeviceNamesFromSearchHTML(html)); // hostnames that CONTAIN pattern
+}
+
+async function selectDevicesByConfigCriteria() {
+  const status = document.getElementById('selectByStringStatus');
+  status.textContent = "";
+
+  const crit = collectCriteria();
+  if (crit.length === 0) { alert("Add at least one row with a string/regex."); return; }
+
+  try {
+    const allSet = allDeviceHostnamesSet();
+    let runningSet = null;
+
+    for (const row of crit) {
+      // Get set of devices that CONTAIN the pattern
+      const contain = await fetchMatchesForPattern(row.pattern);
+
+      // If row says "must not", invert to devices that DO NOT contain pattern
+      const rowSet = (row.must === 'must')
+                      ? contain
+                      : new Set([...allSet].filter(h => !contain.has(h)));
+
+      if (runningSet === null) {
+        runningSet = rowSet;
+      } else {
+        if (row.joiner === 'and') {
+          runningSet = new Set([...runningSet].filter(h => rowSet.has(h)));
+        } else { // 'or'
+          runningSet = new Set([...runningSet, ...rowSet]);
         }
-        let added = 0, skipped = 0;
-        for (const hn of deviceNames) {
-            const ip = findIpForHostname(hn);
-            if (ip) {
-                if (!selectedDevices[hn]) { selectedDevices[hn] = [hn, ip]; added++; }
-                else { skipped++; }
-            }
-        }
-        const flat = flattenAllDevices();
-        renderDeviceForm(flat, "", 'searchResults');
-        document.getElementById('groupDevices').innerHTML = "";
-        status.textContent = `Selected ${added} device(s)${skipped ? `, ${skipped} already selected` : ""}.`;
-    } catch (e) {
-        console.error(e);
-        status.textContent = "Error searching configs. Please try again.";
+      }
+
+      // Early exit if AND chain wiped the set
+      if (runningSet.size === 0 && row.joiner === 'and') { /* keep evaluating for fairness */ }
     }
+
+    // Add results to Selected Devices
+    let added = 0, skipped = 0, missing = 0;
+    for (const hn of (runningSet || [])) {
+      const ip = findIpForHostname(hn);
+      if (ip) {
+        if (!selectedDevices[hn]) { selectedDevices[hn] = [hn, ip]; added++; }
+        else { skipped++; }
+      } else {
+        missing++;
+      }
+    }
+
+    const flat = flattenAllDevices();
+    renderDeviceForm(flat, "", 'searchResults');
+    document.getElementById('groupDevices').innerHTML = "";
+
+    status.textContent = `Selected ${added} device(s)` +
+                         (skipped ? `, ${skipped} already selected` : "") +
+                         (missing ? `, ${missing} missing from device list` : "") + `.`;
+  } catch (e) {
+    console.error(e);
+    status.textContent = "Error searching configs. Please try again.";
+  }
 }
 </script>
 
@@ -330,19 +433,16 @@ async function selectDevicesByConfigString() {
 <script>
 $(document).ready(function(){
     renderDeviceForm([], "", 'groupDevices');
+
     $(document).on('click', 'input[type=checkbox][name=devices]', function() {
-        var t = $(this);
-        var li = t.closest('li');
-        var hostname = t.attr('id');
-        var ip = t.val();
-        if (t.is(':checked')) {
-            selectedDevices[hostname] = [hostname, ip];
-            $('#listTwo').append(li);
-        } else {
-            delete selectedDevices[hostname];
-            $('#listOne').append(li);
-        }
+        const t = $(this), li = t.closest('li'), hostname = t.attr('id'), ip = t.val();
+        if (t.is(':checked')) { selectedDevices[hostname] = [hostname, ip]; $('#listTwo').append(li); }
+        else { delete selectedDevices[hostname]; $('#listOne').append(li); }
     });
+
+    // Seed two starter rows to mirror the “builder” feel
+    addCriteriaRow();
+    addCriteriaRow();
 });
 </script>
 
