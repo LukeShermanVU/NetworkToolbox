@@ -8,6 +8,7 @@ import uuid
 import subprocess
 import logging
 from functions.monitoring.downloadConfig import downloadConfig
+from functions.monitoring.update_network_devices import get_devices
 from functions.monitoring.searchConfig import search_net_obj
 import socket
 from collections import defaultdict
@@ -484,6 +485,7 @@ def login():
                 def start_backup():
                     try:
                         logging.info(f"Initiating config backup for user '{user}' after login.")
+                        get_devices()
                         downloadConfig(user, pwd)
                     except Exception as e:
                         logging.error(f"Backup failed after login for {user}: {e}", exc_info=True)

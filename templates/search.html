@@ -12,7 +12,14 @@
         box-sizing: border-box;
       }
       .search-bar {
-        width: 30%;
+        width: 60%;
+        min-height: 80px;
+        resize: vertical;
+        font-family: monospace;
+        line-height: 1.4;
+      }
+      .button {
+        margin-top: 10px;
       }
       .disclaimer {
         font-size: 12px;
@@ -30,6 +37,7 @@
       .search-term {
         font-weight: bold;
         margin-top: 20px;
+        white-space: pre-wrap;
       }
       a.object-link {
         color: blue;
@@ -57,11 +65,12 @@
     {% block content %}
       <div class="header">Search</div>
       <form method="POST">
-        <input type="text" name="search_query" placeholder="Regex is supported" class="search-bar" value="{{ search_query }}">
+        <textarea name="search_query" placeholder="Regex is supported (multiline allowed)" class="search-bar">{{ search_query }}</textarea>
+        <br>
         <button type="submit" class="button">Search</button>
       </form>
       {% if search_query %}
-        <div class="search-term">Search Term: {{ search_query }}</div>
+        <div class="search-term">Search Term:<br>{{ search_query }}</div>
       {% endif %}
       {% if result %}
         <div class="results">

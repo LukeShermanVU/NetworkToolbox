@@ -96,7 +96,8 @@
     }
     .criteria-row .joiner { width: 90px; }
     .criteria-row .must { width: 170px; }
-    .criteria-row input[type="text"] {
+    .criteria-row input[type="text"],
+    .criteria-row textarea {
         min-height: 40px;
         padding: 8px;
         width: 100%;
@@ -147,7 +148,7 @@
             </div>
 
             <div class="tiny muted" style="margin-top:6px;">
-              Each row runs a case-insensitive search against backed-up running configs.  
+              Each row runs a case-insensitive, multiline-aware search against backed-up running configs.  
               “Must not contain” selects devices that do <em>not</em> match that string/regex. Rows are combined left-to-right using the AND/OR column.
             </div>
           </div>
@@ -308,7 +309,7 @@ function findIpForHostname(hn) {
     return null;
 }
 
-/* --------- NEW: Criteria rows with AND/OR and Must/Must not --------- */
+/* --------- NEW: Criteria rows with AND/OR and Must/Must not (multiline-supported) --------- */
 let criteriaCounter = 0;
 
 function criteriaRowTemplate(id, isFirst=false) {
@@ -323,7 +324,12 @@ function criteriaRowTemplate(id, isFirst=false) {
         <option value="must">must contain</option>
         <option value="mustnot">must not contain</option>
       </select>
-      <input type="text" class="criteria-input" placeholder="Find string or regex (e.g., ip access-list extended VTY_IN)" aria-label="Config search pattern ${id+1}">
+      <textarea class="criteria-input" rows="3"
+        placeholder="Multiline pattern allowed (regex supported).
+Example:
+ip access-list extended VTY_IN
+ permit ip host 10\\.1\\.2\\.3 .*"
+        aria-label="Config search pattern ${id+1}"></textarea>
       <button type="button" class="btn-unified" onclick="removeThisCriteriaRow(${id})" title="Remove this row">✖</button>
     </div>
   `;
@@ -381,7 +387,7 @@ async function selectDevicesByConfigCriteria() {
     let runningSet = null;
 
     for (const row of crit) {
-      // Get set of devices that CONTAIN the pattern
+      // Get set of devices that CONTAIN the (possibly multiline) pattern
       const contain = await fetchMatchesForPattern(row.pattern);
 
       // If row says "must not", invert to devices that DO NOT contain pattern
@@ -399,8 +405,8 @@ async function selectDevicesByConfigCriteria() {
         }
       }
 
-      // Early exit if AND chain wiped the set
-      if (runningSet.size === 0 && row.joiner === 'and') { /* keep evaluating for fairness */ }
+      // Early exit if AND chain wiped the set (keep looping for parity, but no extra work needed)
+      if (runningSet.size === 0 && row.joiner === 'and') { /* no-op */ }
     }
 
     // Add results to Selected Devices
