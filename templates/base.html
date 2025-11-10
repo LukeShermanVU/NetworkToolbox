@@ -4,64 +4,169 @@
     <meta charset="utf-8">
     <title>{% block title %}{% endblock %}</title>
     <link rel="icon" type="image/ico" href="{{ url_for('static', filename='favicon.ico') }}">
+
     <style>
-        body { 
-            font-family: Arial, sans-serif; 
+        /* Base / transitions */
+        html, body {
+            font-family: Arial, sans-serif;
+            transition: background-color 0.3s, color 0.3s;
         }
+
+        /* Light mode (default) */
+        html {
+            background-color: #ffffff;
+            color: #000000;
+        }
+
         .container { 
             margin: 50px; 
             text-align: center; 
         }
+
         .header { 
             font-size: 24px; 
             font-weight: bold; 
             margin-bottom: 20px; 
         }
+
         .nav { 
             margin-bottom: 20px; 
             text-align: center; 
             color: black;
         }
+
         .nav a { 
             padding: 10px 15px;
-            margin: 0 5px; /* Adjust spacing between buttons */
+            margin: 0 5px;
             text-decoration: none; 
             color: black;
-            border: 1px solid #ccc; /* Adds a subtle border */
-            border-radius: 4px; /* Optional: rounds the corners */
-            transition: background-color 0.3s; /* Smooth transition for hover effect */
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background-color: #fff;
+            transition: background-color 0.3s, color 0.3s;
         }
+
         .nav a:hover {
-            background-color: #f8f8f8; /* Changes background on hover */
+            background-color: #f8f8f8;
         }
-        .button {
-            background-color: #007BFF; /* Example blue background */
-            color: white; /* White text color */
-            border: 1px solid black; /* No border */
-            cursor: pointer; /* Cursor indicates clickable button */
+
+        /* Buttons (generic) */
+        .button,
+        button,
+        input[type="submit"] {
+            background-color: #007BFF;
+            color: white;
+            border: 1px solid black;
+            cursor: pointer;
+            padding: 10px 20px;
+            border-radius: 4px;
+            transition: background-color 0.3s, color 0.3s;
         }
-        button:hover {
-            background-color: #0056b3; /* Darker blue on hover */
+
+        button:hover,
+        input[type="submit"]:hover {
+            background-color: #0056b3;
         }
+
+        /* Optional spacing for forms */
         form div {
-            margin-bottom: 10px; /* adjust this value as needed to add space between form elements and the submit button */
+            margin-bottom: 10px;
+        }
+
+        /* DARK MODE */
+        html.dark-mode {
+            background-color: #121212;
+            color: #e0e0e0;
+        }
+
+        html.dark-mode .nav a {
+            background-color: #808080;  /* Gray background in dark mode */
+            color: #ffffff;
+            border-color: #555;
+        }
+
+        html.dark-mode .nav a:hover {
+            background-color: #696969;
+        }
+
+        html.dark-mode .button,
+        html.dark-mode button,
+        html.dark-mode input[type="submit"] {
+            background-color: #808080;
+            color: #ffffff;
+            border-color: #555;
+        }
+
+        /* Dark mode toggle button */
+        .dark-mode-toggle {
+            position: fixed;
+            bottom: 50px;
+            right: 20px;
+            background-color: #808080;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            z-index: 1000;
+        }
+
+        .dark-mode-toggle:hover {
+            background-color: #696969;
         }
     </style>
+
+    <!-- Apply dark mode immediately if preference is saved -->
+    <script>
+        (function() {
+            try {
+                if (localStorage.getItem('darkMode') === 'true') {
+                    document.documentElement.classList.add('dark-mode');
+                }
+            } catch (e) {
+                /* ignore private mode/localStorage errors */
+            }
+        })();
+    </script>
+
     {% block extra_styles %}{% endblock %}
 </head>
 <body>
     {% if 'username' in session %}
     <div class="nav">
-        <a href="{{ url_for('landing') }}">Home 🏠</a>
         <a href="{{ url_for('push_code') }}">Push Code 📤</a>
         <a href="{{ url_for('search') }}">Search 🔍</a>
-        <a href="{{ url_for('monitoring') }}">Monitoring 📈</a>  <!-- New Monitoring button -->
+        <a href="{{ url_for('monitoring') }}">Backups & Logs 🗒️</a>
         <a href="{{ url_for('logout') }}">Logout ✗</a>
     </div>
-    {% endif %}       
+    {% endif %}
+
     <div class="container {% block container_class %}{% endblock %}">
-      {% block content %}{% endblock %}
+        {% block content %}{% endblock %}
     </div>
+
+    <!-- Dark mode toggle -->
+    <button class="dark-mode-toggle" type="button" onclick="toggleDarkMode()" aria-pressed="false" aria-label="Toggle dark mode">
+        Dark Mode
+    </button>
+
+    <script>
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const willEnable = !html.classList.contains('dark-mode');
+            html.classList.toggle('dark-mode', willEnable);
+            try {
+                localStorage.setItem('darkMode', String(willEnable));
+            } catch (e) {
+                /* ignore private mode/localStorage errors */
+            }
+            // Optional: update ARIA state for accessibility
+            const btn = document.querySelector('.dark-mode-toggle');
+            if (btn) btn.setAttribute('aria-pressed', String(willEnable));
+        }
+    </script>
+
     {% block scripts %}{% endblock %}
 </body>
 </html>
